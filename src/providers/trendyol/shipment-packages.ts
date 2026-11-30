@@ -56,7 +56,7 @@ export type TrendyolExpressFetch = {
 };
 
 function userAgents(): string[] {
-  const integrator = (serverEnv.TRENDYOL_INTEGRATOR_NAME ?? "Robom").trim();
+  const integrator = (process.env.TRENDYOL_INTEGRATOR_NAME ?? "SelfIntegration").trim();
   return [integrator, "SelfIntegration", "Self Integration"].filter(
     (name, index, all) => name.length > 0 && all.indexOf(name) === index,
   );

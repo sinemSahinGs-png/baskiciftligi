@@ -4,7 +4,7 @@ import { CheckCircle2, CircleDashed, LockKeyhole, Wrench } from "lucide-react";
 interface AdminPageHeaderProps {
   eyebrow: string;
   title: string;
-  description: string;
+  description?: string;
   actions?: ReactNode;
 }
 
@@ -21,9 +21,11 @@ export function AdminPageHeader({
         <h1 className="font-heading text-3xl font-medium tracking-[-0.05em] sm:text-4xl">
           {title}
         </h1>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
-          {description}
-        </p>
+        {description ? (
+          <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
+            {description}
+          </p>
+        ) : null}
       </div>
       {actions ? (
         <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
