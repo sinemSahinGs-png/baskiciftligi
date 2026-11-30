@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "../styles/octo-tokens.css";
 @import "../styles/octo-atmosphere.css";
+@import "../styles/admin-shell.css";
 
 @custom-variant dark (&:is(.dark *));
 

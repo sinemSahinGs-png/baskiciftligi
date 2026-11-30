@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { AdminPageHeader } from "@/components/admin/admin-page";
-import { TrendyolSyncPanel } from "@/components/admin/trendyol-sync-panel";
+import { TrendyolPrepBoard } from "@/components/admin/trendyol-prep/trendyol-prep-board";
 import { requireCatalogWriter } from "@/lib/auth/session";
 import {
   isTrendyolConfigured,
@@ -9,20 +9,18 @@ import {
 } from "@/providers/trendyol/client";
 
 export const metadata: Metadata = {
-  title: "Trendyol",
+  title: "Trendyol · İşleme Alınanlar",
 };
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminTrendyolPage() {
   await requireCatalogWriter();
 
   return (
     <>
-      <AdminPageHeader
-        eyebrow="Pazaryeri"
-        title="Trendyol"
-        description="Onaylı Trendyol ürünlerini buradan çek. Fiyat ve stok barkod veya SKU ile eşleşince güncellenir."
-      />
-      <TrendyolSyncPanel
+      <AdminPageHeader eyebrow="Trendyol" title="İşleme Alınanlar" />
+      <TrendyolPrepBoard
         configured={isTrendyolConfigured()}
         flags={trendyolConfigFlags()}
       />
