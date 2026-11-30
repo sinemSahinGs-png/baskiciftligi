@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
+import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
 import {
   ExternalLink,
   FlaskConical,
@@ -22,6 +23,21 @@ import {
   productionFixtureWarning,
   readProductionSafetyFlags,
 } from "@/lib/launch/production-flags";
+import { AdminMotion } from "@/components/admin/admin-motion";
+import { AdminPrintRuntime } from "@/components/admin/admin-print-runtime";
+import { ArcadeTheme } from "@/components/admin/arcade-theme";
+
+const arcadeDisplay = Bricolage_Grotesque({
+  variable: "--font-bricolage",
+  subsets: ["latin", "latin-ext"],
+  display: "swap",
+});
+
+const arcadeSans = Plus_Jakarta_Sans({
+  variable: "--font-plus-jakarta",
+  subsets: ["latin", "latin-ext"],
+  display: "swap",
+});
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +49,7 @@ export default async function AdminLayout({
   const pathname = (await headers()).get("x-pathname") ?? "";
   if (isAdminLoginPath(pathname)) {
     return (
-      <div className="dark min-h-screen bg-[#090b0e] text-[#F6F3EC]">
+      <div className="admin-shell min-h-screen">
         {children}
       </div>
     );
@@ -50,9 +66,11 @@ export default async function AdminLayout({
   const logout = adminLogoutAction;
 
   return (
-    <div className="dark min-h-screen bg-[#090b0e] text-[#F6F3EC]">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#090b0e]/90 backdrop-blur-xl">
-        <div className="flex min-h-18 items-center gap-4 px-4 sm:px-6">
+    <div className={`admin-shell min-h-screen ${arcadeDisplay.variable} ${arcadeSans.variable}`}>
+      <ArcadeTheme />
+      <AdminPrintRuntime />
+      <header className="admin-header-bar sticky top-0 z-40 border-b border-[rgb(16_24_40_/_0.12)]">
+        <div className="flex min-h-14 items-center gap-3 px-3 sm:px-5">
           <Link
             href="/admin"
             className="flex items-center gap-3 lg:w-[16rem]"
@@ -74,12 +92,12 @@ export default async function AdminLayout({
             <Link
               href="/"
               target="_blank"
-              className="hidden min-h-10 items-center gap-2 rounded-full border border-white/15 px-4 text-xs font-semibold text-muted-foreground transition-colors hover:border-white/30 hover:text-foreground sm:inline-flex"
+              className="hidden min-h-9 items-center gap-2 rounded-md border border-[rgb(16_24_40_/_0.16)] bg-white px-3 text-xs font-semibold text-[var(--admin-ink)] transition-colors hover:border-[rgb(29_78_216_/_0.45)] sm:inline-flex"
             >
               Mağazayı aç
               <ExternalLink className="size-3.5" aria-hidden="true" />
             </Link>
-            <div className="hidden border-l border-white/10 pl-3 text-right md:block">
+            <div className="hidden border-l border-[rgb(11_31_58_/_0.12)] pl-3 text-right md:block">
               <p className="text-xs font-semibold">{viewer.displayName}</p>
               <p className="flex items-center justify-end gap-1 text-[0.65rem] text-muted-foreground">
                 <ShieldCheck className="size-3" aria-hidden="true" />
@@ -89,7 +107,7 @@ export default async function AdminLayout({
             <form action={logout}>
               <button
                 type="submit"
-                className="grid size-10 place-items-center rounded-full border border-white/15 text-muted-foreground transition-colors hover:border-white/30 hover:text-foreground"
+                className="grid size-9 place-items-center rounded-md border border-[rgb(16_24_40_/_0.16)] bg-white text-[var(--admin-ink)]"
                 aria-label="Oturumu kapat"
               >
                 <LogOut className="size-4" aria-hidden="true" />
@@ -124,25 +142,25 @@ export default async function AdminLayout({
         </div>
       ) : null}
 
-      <div className="mx-auto grid max-w-[110rem] lg:grid-cols-[17.5rem_minmax(0,1fr)]">
-        <aside className="hidden min-h-[calc(100vh-4.5rem)] border-r border-white/10 p-4 lg:block">
-          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-1">
+      <div className="mx-auto grid max-w-[110rem] lg:grid-cols-[15.5rem_minmax(0,1fr)]">
+        <aside className="hidden min-h-[calc(100vh-3.5rem)] border-r border-[rgb(16_24_40_/_0.12)] bg-white p-3 lg:block">
+          <div className="sticky top-16 max-h-[calc(100vh-5rem)] overflow-y-auto pr-1">
             <AdminNav scope={isLilDiscOnlyStaff(viewer.role) ? "lil_disc" : "full"} />
           </div>
         </aside>
 
         <div className="min-w-0">
-          <details className="border-b border-white/10 px-4 py-3 lg:hidden">
+          <details className="border-b border-[rgb(11_31_58_/_0.12)] bg-white px-4 py-3 lg:hidden">
             <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold">
               <Menu className="size-4" aria-hidden="true" />
               Yönetim menüsü
             </summary>
-            <div className="mt-4 max-h-[65vh] overflow-y-auto rounded-2xl border border-white/10 bg-card p-3">
+            <div className="mt-4 max-h-[65vh] overflow-y-auto rounded-2xl border border-[rgb(11_31_58_/_0.12)] bg-white p-3">
               <AdminNav scope={isLilDiscOnlyStaff(viewer.role) ? "lil_disc" : "full"} />
             </div>
           </details>
-          <main id="ana-icerik" className="p-4 sm:p-6 xl:p-8">
-            {children}
+          <main id="ana-icerik" className="p-3 sm:p-4 xl:p-5">
+            <AdminMotion>{children}</AdminMotion>
           </main>
         </div>
       </div>

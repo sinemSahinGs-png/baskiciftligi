@@ -1,0 +1,358 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import {
+  loadAutoPrintStore,
+  overlayClientPrintState,
+  rememberPrinted,
+  rememberSkipped,
+  shouldAutoPrintPackage,
+} from "@/components/admin/shipping-labels/auto-print-store";
+import {
+  b1Printer,
+  b1TestPrintUnlocked,
+  type B1PrintOutcome,
+  type B1PrintPayload,
+} from "@/components/admin/shipping-labels/b1-printer";
+import { summarizeLabelItems } from "@/domain/shipping-labels/label-summary";
+import type { ShippingLabelState, TrackedPackage } from "@/domain/shipping-labels/types";
+
+export type B1OpPhase =
+  | "idle"
+  | "queued"
+  | "preparing"
+  | "sending"
+  | "printed"
+  | "needs_check"
+  | "waiting";
+
+export type B1RuntimeSnap = {
+  connected: boolean;
+  name: string | null;
+  op: { packageId: string | null; phase: B1OpPhase; detail: string };
+  lastPayload: B1PrintPayload | null;
+  lastPrintedId: string | null;
+  flashPrintedId: string | null;
+  state: ShippingLabelState | null;
+};
+
+type Listener = (snap: B1RuntimeSnap) => void;
+
+const listeners = new Set<Listener>();
+const flashed = new Set<string>();
+let started = false;
+let drainBusy = false;
+let pollTimer = 0;
+let drainTimer = 0;
+let current: B1RuntimeSnap = {
+  connected: false,
+  name: null,
+  op: { packageId: null, phase: "idle", detail: "Bekliyor." },
+  lastPayload: null,
+  lastPrintedId: null,
+  flashPrintedId: null,
+  state: null,
+};
+
+function tabId() {
+  const key = "octo-label-tab";
+  const existing = sessionStorage.getItem(key);
+  if (existing) return existing;
+  const id = crypto.randomUUID();
+  sessionStorage.setItem(key, id);
+  return id;
+}
+
+function emit(patch: Partial<B1RuntimeSnap>) {
+  const state = patch.state ? overlayClientPrintState(patch.state) : current.state;
+  current = { ...current, ...patch, ...(patch.state ? { state } : {}) };
+  for (const listener of listeners) listener(current);
+}
+
+function autoOn() {
+  return loadAutoPrintStore().enabled;
+}
+
+function productLineFor(pkg: TrackedPackage | undefined, fallback = "") {
+  if (!pkg) return fallback;
+  return pkg.labelSummary || summarizeLabelItems(pkg.items) || fallback;
+}
+
+async function postJob(body: unknown) {
+  const response = await fetch("/api/admin/shipping-labels/jobs", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const json = (await response.json()) as {
+    state?: ShippingLabelState;
+    job?: { packageId: string; cargoTrackingNumber: string; mode: "auto" | "manual" } | null;
+    error?: string;
+    stale?: boolean;
+  };
+  if (!response.ok) throw new Error(json.error ?? "İşlem başarısız.");
+  if (json.state) emit({ state: json.state });
+  return json;
+}
+
+async function postJobSafe(body: unknown) {
+  try {
+    return await postJob(body);
+  } catch {
+    return null;
+  }
+}
+
+async function applyB1Result(
+  tracking: string,
+  meta: { packageId: string; mode: "auto" | "manual" },
+  result: B1PrintOutcome,
+) {
+  if (result.waitPrinter) {
+    await postJobSafe({
+      action: "result",
+      packageId: meta.packageId,
+      cargoTrackingNumber: tracking,
+      outcome: "release",
+      mode: meta.mode,
+    });
+    emit({
+      op: {
+        packageId: meta.packageId,
+        phase: "waiting",
+        detail: result.error ?? "B1 bağlı değil. B1’i bağla.",
+      },
+    });
+    return;
+  }
+  if (result.confirmed) {
+    rememberPrinted(meta.packageId, tracking);
+    if (current.state) emit({ state: current.state });
+    await postJobSafe({
+      action: "result",
+      packageId: meta.packageId,
+      cargoTrackingNumber: tracking,
+      outcome: "printed",
+      mode: meta.mode,
+    });
+    const flash = flashed.has(meta.packageId) ? current.flashPrintedId : meta.packageId;
+    flashed.add(meta.packageId);
+    emit({
+      lastPrintedId: meta.packageId,
+      flashPrintedId: flash,
+      op: {
+        packageId: meta.packageId,
+        phase: "printed",
+        detail: `Paket ${meta.packageId} basıldı.`,
+      },
+    });
+    window.setTimeout(() => {
+      if (current.flashPrintedId === meta.packageId) {
+        emit({ flashPrintedId: null });
+      }
+    }, 900);
+    return;
+  }
+  rememberSkipped(meta.packageId, tracking);
+  await postJobSafe({
+    action: "result",
+    packageId: meta.packageId,
+    cargoTrackingNumber: tracking,
+    outcome: "needs_check",
+    mode: meta.mode,
+    reason: result.error ?? "Yazıcı sonucu belirsiz. Otomatik tekrar yok.",
+  });
+  emit({
+    op: {
+      packageId: meta.packageId,
+      phase: "needs_check",
+      detail: result.error ?? "Kontrol gerekli",
+    },
+  });
+}
+
+export async function drainB1Queue() {
+  if (drainBusy) return;
+  if (!b1Printer.isConnected()) {
+    emit({
+      op: {
+        packageId: current.op.packageId,
+        phase: "waiting",
+        detail: "B1 bağlı değil. B1’i bağla — yeni siparişler bağlanınca basılır.",
+      },
+    });
+    return;
+  }
+  drainBusy = true;
+  try {
+    while (b1Printer.isConnected()) {
+      const json = await postJob({ action: "claim", tabId: tabId() });
+      if (json.stale) {
+        emit({
+          op: {
+            packageId: current.op.packageId,
+            phase: "waiting",
+            detail: "Paket listesi güncel değil; kuyruktaki iş duruyor.",
+          },
+        });
+        break;
+      }
+      const job = json.job;
+      if (!job) break;
+      if (job.mode === "auto" && !autoOn()) {
+        await postJob({
+          action: "result",
+          packageId: job.packageId,
+          cargoTrackingNumber: job.cargoTrackingNumber,
+          outcome: "release",
+          mode: "auto",
+        });
+        break;
+      }
+      if (job.mode !== "auto" && !b1TestPrintUnlocked()) {
+        await postJob({
+          action: "result",
+          packageId: job.packageId,
+          cargoTrackingNumber: job.cargoTrackingNumber,
+          outcome: "release",
+          mode: job.mode,
+        });
+        emit({
+          op: {
+            packageId: job.packageId,
+            phase: "waiting",
+            detail: "Toplu/manuel kuyruk için önce test etiketi bas.",
+          },
+        });
+        break;
+      }
+      emit({
+        op: {
+          packageId: job.packageId,
+          phase: "sending",
+          detail: `Paket ${job.packageId} B1’e gönderiliyor.`,
+        },
+      });
+      const pkg = current.state?.packages.find((item) => item.packageId === job.packageId);
+      const result = await b1Printer.printTracking(
+        job.cargoTrackingNumber,
+        productLineFor(pkg),
+      );
+      if (result.payload) emit({ lastPayload: result.payload });
+      await applyB1Result(job.cargoTrackingNumber, job, result);
+      if (result.waitPrinter || !result.confirmed) break;
+    }
+  } finally {
+    drainBusy = false;
+  }
+}
+
+async function pollLabels() {
+  try {
+    const response = await fetch("/api/admin/shipping-labels", { cache: "no-store" });
+    const json = (await response.json()) as { state?: ShippingLabelState };
+    if (json.state) emit({ state: json.state });
+    const jobs = json.state?.jobs ?? [];
+    const pending = jobs.some((job) => job.mode === "manual" || (job.mode === "auto" && autoOn()));
+    if (pending && b1Printer.isConnected() && !json.state?.queuePaused) {
+      void drainB1Queue();
+    }
+    void drainClientAutos();
+  } catch {
+    /* panel açık kalır; bir sonraki turda dener */
+  }
+}
+
+async function drainClientAutos() {
+  if (drainBusy || !autoOn() || !b1Printer.isConnected() || current.state?.queuePaused) return;
+  const pkg = (current.state?.packages ?? []).find((item) =>
+    shouldAutoPrintPackage({
+      orderNumber: item.orderNumber,
+      packageId: item.packageId,
+      tracking: item.cargoTrackingNumber,
+      trendyolStatus: item.trendyolStatus,
+    }),
+  );
+  if (!pkg) return;
+  drainBusy = true;
+  try {
+    emit({
+      op: {
+        packageId: pkg.packageId,
+        phase: "sending",
+        detail: `Paket ${pkg.packageId} B1’e gönderiliyor.`,
+      },
+    });
+    const result = await b1Printer.printTracking(
+      pkg.cargoTrackingNumber,
+      productLineFor(pkg),
+    );
+    if (result.payload) emit({ lastPayload: result.payload });
+    await applyB1Result(pkg.cargoTrackingNumber, { packageId: pkg.packageId, mode: "auto" }, result);
+  } catch {
+    /* sonraki taramada yeniden dener */
+  } finally {
+    drainBusy = false;
+  }
+}
+
+export function syncB1RuntimeState(state: ShippingLabelState) {
+  emit({ state });
+  if (autoOn() && current.connected && !current.state?.queuePaused) {
+    void drainB1Queue();
+    void drainClientAutos();
+  }
+}
+
+export function ensureB1PrintRuntime() {
+  if (typeof window === "undefined" || started) return;
+  started = true;
+  b1Printer.startLinkWatch();
+  b1Printer.subscribe((connected, name) => {
+    emit({ connected, name });
+    if (connected && autoOn()) {
+      void drainB1Queue();
+      void drainClientAutos();
+    }
+  });
+  void b1Printer.tryResume().then(() => {
+    if (autoOn() && b1Printer.isConnected()) {
+      void drainB1Queue();
+      void drainClientAutos();
+    }
+  });
+  void pollLabels();
+  pollTimer = window.setInterval(() => void pollLabels(), 12_000);
+  drainTimer = window.setInterval(() => {
+    if (!autoOn() || !current.connected || current.state?.queuePaused) return;
+    void drainB1Queue();
+    void drainClientAutos();
+  }, 8_000);
+  void pollTimer;
+  void drainTimer;
+}
+
+export function subscribeB1Runtime(listener: Listener) {
+  listeners.add(listener);
+  listener(current);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function getB1Runtime() {
+  return current;
+}
+
+export function useB1PrintRuntime() {
+  const [snap, setSnap] = useState(current);
+  useEffect(() => {
+    ensureB1PrintRuntime();
+    const stop = subscribeB1Runtime(setSnap);
+    return () => {
+      stop();
+    };
+  }, []);
+  return snap;
+}

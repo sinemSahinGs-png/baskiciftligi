@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import type { NextConfig } from "next";
 
 import { STOREFRONT_CATEGORY_REDIRECTS } from "./src/domain/catalog/storefront-taxonomy";
@@ -29,6 +31,22 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   typedRoutes: true,
+  transpilePackages: ["@mmote/niimbluelib"],
+  turbopack: {
+    resolveAlias: {
+      "@capacitor-community/bluetooth-le": "./src/lib/empty-native.ts",
+      "@capacitor/core": "./src/lib/empty-native.ts",
+    },
+  },
+  webpack: (config) => {
+    const stub = path.join(__dirname, "src/lib/empty-native.ts");
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      "@capacitor-community/bluetooth-le": stub,
+      "@capacitor/core": stub,
+    };
+    return config;
+  },
   distDir: process.env.NEXT_DIST_DIR || ".next",
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   images: {
@@ -112,7 +130,7 @@ const nextConfig: NextConfig = {
           {
             key: "Permissions-Policy",
             value:
-              "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+              "camera=(), microphone=(), geolocation=(), browsing-topics=(), bluetooth=(self), serial=(self)",
           },
           {
             key: "Strict-Transport-Security",

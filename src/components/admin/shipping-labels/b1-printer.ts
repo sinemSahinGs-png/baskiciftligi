@@ -1,0 +1,335 @@
+/// <reference types="web-bluetooth" />
+
+import {
+  ImageEncoder,
+  LabelType,
+  NiimbotBluetoothClient,
+  NiimbotSerialClient,
+  PageColorType,
+  type NiimbotAbstractClient,
+  type PrintTaskName,
+} from "@mmote/niimbluelib";
+
+import { createCargoLabelCanvas } from "@/components/admin/shipping-labels/label-canvas";
+
+export const B1_TEST_TRACKING = "7280027504000001";
+export const B1_TEST_PRODUCT_LINE = "Fil · Beyaz";
+const TEST_OK_KEY = "octo-b1-test-ok";
+
+export type B1PrintPayload = {
+  tracking: string;
+  jobs: 1;
+  copies: 1;
+  cols: number;
+  rows: number;
+  png: string;
+};
+
+export type B1PrintOutcome = {
+  ok: boolean;
+  confirmed: boolean;
+  waitPrinter: boolean;
+  error?: string;
+  payload?: B1PrintPayload;
+};
+
+type StatusListener = (connected: boolean, name: string | null) => void;
+export type B1LinkKind = "bluetooth" | "usb" | null;
+
+type SerialNav = Navigator & {
+  serial?: {
+    getPorts: () => Promise<unknown[]>;
+    requestPort: () => Promise<unknown>;
+    addEventListener: (type: string, listener: () => void) => void;
+    removeEventListener: (type: string, listener: () => void) => void;
+  };
+};
+
+class B1DirectPrinter {
+  private client: NiimbotAbstractClient | null = null;
+  private name: string | null = null;
+  private link: B1LinkKind = null;
+  private listeners = new Set<StatusListener>();
+  private printing = false;
+  private watchStarted = false;
+  private watchBusy = false;
+  lastPayload: B1PrintPayload | null = null;
+
+  subscribe(listener: StatusListener) {
+    this.listeners.add(listener);
+    listener(this.isConnected(), this.name);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  isConnected() {
+    return Boolean(this.client?.isConnected());
+  }
+
+  deviceName() {
+    return this.name;
+  }
+
+  linkKind(): B1LinkKind {
+    return this.isConnected() ? this.link : null;
+  }
+
+  private notify() {
+    const connected = this.isConnected();
+    for (const listener of this.listeners) listener(connected, this.name);
+  }
+
+  private bindClient(client: NiimbotAbstractClient, link: B1LinkKind) {
+    this.client?.off("disconnect", this.onDisconnect);
+    this.client = client;
+    this.link = link;
+    client.on("disconnect", this.onDisconnect);
+  }
+
+  private onDisconnect = () => {
+    this.name = null;
+    this.link = null;
+    this.notify();
+  };
+
+  isPrinting() {
+    return this.printing;
+  }
+
+  private serialApi() {
+    return (navigator as SerialNav).serial;
+  }
+
+  private async armClient(client: NiimbotAbstractClient, link: B1LinkKind, deviceName: string) {
+    this.bindClient(client, link);
+    this.name = deviceName;
+    client.setHeartbeatAutoStart(true);
+    client.startHeartbeat();
+    this.notify();
+    return this.name;
+  }
+
+  private async dropClient() {
+    if (!this.client) return;
+    this.client.off("disconnect", this.onDisconnect);
+    try {
+      await this.client.disconnect();
+    } catch {
+      /* previous link already gone */
+    }
+    this.client = null;
+    this.link = null;
+    this.name = null;
+  }
+
+  async connectBluetoothSilent() {
+    if (!navigator.bluetooth) return null;
+    if (this.client?.isConnected() && this.link === "bluetooth") {
+      this.notify();
+      return this.name ?? "B1";
+    }
+    let authorized: BluetoothDevice | undefined;
+    try {
+      const known = await navigator.bluetooth.getDevices();
+      authorized = known.find((device) => (device.name ?? "").toUpperCase().includes("B1"));
+    } catch {
+      return null;
+    }
+    if (!authorized) return null;
+    await this.dropClient();
+    const client = new NiimbotBluetoothClient();
+    const info = await client.connect({ authorizedDevice: authorized });
+    return this.armClient(client, "bluetooth", info.deviceName ?? "B1");
+  }
+
+  async connectUsbSilent() {
+    const serial = this.serialApi();
+    if (!serial) return null;
+    if (this.client?.isConnected() && this.link === "usb") {
+      this.notify();
+      return this.name ?? "B1 USB";
+    }
+    const ports = await serial.getPorts();
+    if (!ports[0]) return null;
+    await this.dropClient();
+    const client = new NiimbotSerialClient();
+    const info = await client.connect({ authorizedPort: ports[0] as never });
+    return this.armClient(client, "usb", info.deviceName ?? "B1 USB");
+  }
+
+  async connectFromClick() {
+    if (!navigator.bluetooth) {
+      throw new Error("Bu tarayıcıda Web Bluetooth yok. Chrome kullanın.");
+    }
+    const silentUsb = await this.connectUsbSilent();
+    if (silentUsb) return silentUsb;
+    const silentBt = await this.connectBluetoothSilent();
+    if (silentBt) return silentBt;
+    await this.dropClient();
+    const client = new NiimbotBluetoothClient();
+    const info = await client.connect();
+    return this.armClient(client, "bluetooth", info.deviceName ?? "B1");
+  }
+
+  async connectUsbFromClick() {
+    const serial = this.serialApi();
+    if (!serial) {
+      throw new Error("Bu tarayıcıda USB (Web Serial) yok. Chrome kullanın.");
+    }
+    const silent = await this.connectUsbSilent();
+    if (silent) return silent;
+    await this.dropClient();
+    const client = new NiimbotSerialClient();
+    const info = await client.connect();
+    return this.armClient(client, "usb", info.deviceName ?? "B1 USB");
+  }
+
+  async maintainLink() {
+    if (this.printing || this.watchBusy) return this.name;
+    this.watchBusy = true;
+    try {
+      const serial = this.serialApi();
+      const ports = serial ? await serial.getPorts() : [];
+      if (ports[0]) {
+        return await this.connectUsbSilent();
+      }
+      if (this.link === "usb") {
+        await this.dropClient();
+        this.notify();
+      }
+      return await this.connectBluetoothSilent();
+    } catch {
+      return this.isConnected() ? this.name : null;
+    } finally {
+      this.watchBusy = false;
+    }
+  }
+
+  startLinkWatch() {
+    if (this.watchStarted || typeof window === "undefined") return;
+    this.watchStarted = true;
+    const serial = this.serialApi();
+    serial?.addEventListener("connect", this.onSerialConnect);
+    serial?.addEventListener("disconnect", this.onSerialDisconnect);
+    window.setInterval(() => {
+      void this.maintainLink();
+    }, 4000);
+    void this.maintainLink();
+  }
+
+  private onSerialConnect = () => {
+    void this.maintainLink();
+  };
+
+  private onSerialDisconnect = () => {
+    void this.maintainLink();
+  };
+
+  async tryResume() {
+    this.startLinkWatch();
+    return this.maintainLink();
+  }
+
+  async printTracking(tracking: string, productLine = ""): Promise<B1PrintOutcome> {
+    const client = this.client;
+    if (!client?.isConnected()) {
+      return {
+        ok: false,
+        confirmed: false,
+        waitPrinter: true,
+        error: "B1 bağlı değil. B1’i bağla.",
+      };
+    }
+    if (this.printing) {
+      return {
+        ok: false,
+        confirmed: false,
+        waitPrinter: false,
+        error: "Bir baskı zaten gönderiliyor.",
+      };
+    }
+    this.printing = true;
+    const canvas = createCargoLabelCanvas(tracking, productLine);
+    const encoded = ImageEncoder.encodeCanvas(
+      canvas,
+      PageColorType.SingleColor,
+      "top",
+    );
+    const payload: B1PrintPayload = {
+      tracking,
+      jobs: 1,
+      copies: 1,
+      cols: encoded.cols,
+      rows: encoded.rows,
+      png: canvas.toDataURL("image/png"),
+    };
+    this.lastPayload = payload;
+    const taskName: PrintTaskName = client.getPrintTaskType() ?? "B1";
+    client.stopHeartbeat();
+    const copies = 1;
+    const task = client.protocol.newPrintTask(taskName, {
+      totalPages: 1,
+      density: 5,
+      labelType: LabelType.WithGaps,
+      pageColor: PageColorType.SingleColor,
+      pageTimeoutMs: 20_000,
+      statusPollIntervalMs: 100,
+      statusTimeoutMs: 12_000,
+    });
+    let started = false;
+    try {
+      await task.printInit();
+      started = true;
+      await task.printPage(encoded, copies);
+      await task.waitForPageFinished();
+      await task.waitForFinished();
+      return { ok: true, confirmed: true, waitPrinter: false, payload };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const disconnected = !client.isConnected();
+      if (!started && disconnected) {
+        return {
+          ok: false,
+          confirmed: false,
+          waitPrinter: true,
+          error: "B1 bağlantısı koptu. B1’i bağla.",
+          payload,
+        };
+      }
+      return {
+        ok: false,
+        confirmed: false,
+        waitPrinter: false,
+        error: message,
+        payload,
+      };
+    } finally {
+      try {
+        await client.protocol.printEnd();
+      } catch {
+        /* printEnd optional after timeout */
+      }
+      if (client.isConnected()) client.startHeartbeat();
+      this.printing = false;
+    }
+  }
+}
+
+export const b1Printer = new B1DirectPrinter();
+
+export function b1TestPrintUnlocked() {
+  try {
+    return sessionStorage.getItem(TEST_OK_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function markB1TestPrintOk() {
+  try {
+    sessionStorage.setItem(TEST_OK_KEY, "1");
+  } catch {
+    /* sessionStorage optional */
+  }
+}
