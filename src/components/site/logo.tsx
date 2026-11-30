@@ -8,9 +8,15 @@ interface LogoProps {
   className?: string;
   compact?: boolean;
   inverted?: boolean;
+  showMark?: boolean;
 }
 
-export function Logo({ className, compact = false, inverted = true }: LogoProps) {
+export function Logo({
+  className,
+  compact = false,
+  inverted = true,
+  showMark = true,
+}: LogoProps) {
   return (
     <Link
       href="/"
@@ -20,6 +26,7 @@ export function Logo({ className, compact = false, inverted = true }: LogoProps)
         className,
       )}
     >
+      {showMark ? (
       <span
         aria-hidden="true"
         className={cn(
@@ -29,6 +36,7 @@ export function Logo({ className, compact = false, inverted = true }: LogoProps)
       >
         <OctoMark className="size-6 sm:size-7" />
       </span>
+      ) : null}
       <span
         className={cn(
           "font-heading leading-[0.9] font-semibold tracking-[0.08em] uppercase",
