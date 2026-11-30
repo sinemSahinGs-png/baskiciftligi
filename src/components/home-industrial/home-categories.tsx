@@ -7,6 +7,7 @@ import { useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
 
 import { CategoryArtwork } from "@/components/catalog/category-artwork";
+import { ScrollWords } from "@/components/home-industrial/scroll-words";
 import { CATEGORY_OBJECT_POSITION } from "@/components/home-industrial/category-crops";
 import {
   storefrontCategoryAsset,
@@ -23,13 +24,22 @@ export function HomeCategories({ products }: { products: Product[] }) {
   const railRef = useRef<HTMLUListElement>(null);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(true);
+  const [page, setPage] = useState(1);
+  const drag = useRef<{ x: number; left: number; active: boolean }>({
+    x: 0,
+    left: 0,
+    active: false,
+  });
 
   const sync = useCallback(() => {
     const rail = railRef.current;
     if (!rail) return;
     setCanPrev(rail.scrollLeft > 6);
     setCanNext(rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 6);
-  }, []);
+    const item = rail.querySelector("li");
+    const width = item?.getBoundingClientRect().width ?? 1;
+    setPage(Math.min(categories.length, Math.floor(rail.scrollLeft / Math.max(1, width)) + 1));
+  }, [categories.length]);
 
   useEffect(() => {
     const rail = railRef.current;
@@ -55,16 +65,20 @@ export function HomeCategories({ products }: { products: Product[] }) {
     <section
       id="kategoriler"
       data-home-theme="obsidian"
+      data-octo-zone="collection"
       className="octo-band octo-band-obsidian"
       aria-labelledby="home-cats-heading"
     >
       <div className="hi-shell octo-band-shell">
         <div className="octo-rail-head">
-          <h2 id="home-cats-heading" className="octo-band-title octo-band-title-light">
-            {t("home.makeTitle")}
-          </h2>
+          <ScrollWords
+            as="h2"
+            id="home-cats-heading"
+            className="octo-band-title octo-band-title-light hi-title"
+            text={t("home.makeTitle")}
+          />
           <div className="octo-rail-tools">
-            <div className="octo-rail-arrows">
+            <div className="octo-rail-arrows" hidden={!canPrev && !canNext}>
               <button
                 type="button"
                 className="octo-rail-arrow"
@@ -99,7 +113,25 @@ export function HomeCategories({ products }: { products: Product[] }) {
             </Link>
           </div>
         </div>
-        <ul ref={railRef} className="octo-equal-rail" data-category-rail="">
+        <ul
+          ref={railRef}
+          className="octo-equal-rail octo-cinematic-rail"
+          data-category-rail=""
+          onPointerDown={(event) => {
+            const rail = railRef.current;
+            if (!rail || event.pointerType === "touch") return;
+            drag.current = { x: event.clientX, left: rail.scrollLeft, active: true };
+            rail.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            const rail = railRef.current;
+            if (!rail || !drag.current.active) return;
+            rail.scrollLeft = drag.current.left - (event.clientX - drag.current.x);
+          }}
+          onPointerUp={() => {
+            drag.current.active = false;
+          }}
+        >
           {categories.map((category) => (
             <li key={category.slug}>
               <Link
@@ -107,7 +139,7 @@ export function HomeCategories({ products }: { products: Product[] }) {
                 className="octo-equal-card"
                 data-category-slug={category.slug}
               >
-                <span className="octo-equal-media">
+                <span className="octo-equal-media" data-depth-layer="fore">
                   <CategoryArtwork
                     src={storefrontCategoryAsset(category.slug)}
                     objectPosition={
@@ -117,10 +149,14 @@ export function HomeCategories({ products }: { products: Product[] }) {
                   />
                 </span>
                 <span className="octo-equal-name">{t(`categories.${category.slug}.name`)}</span>
+                <span className="octo-equal-cta">{t("home.goCollection")}</span>
               </Link>
             </li>
           ))}
         </ul>
+        <p className="octo-rail-page" data-category-page="">
+          {String(page).padStart(2, "0")} / {String(categories.length).padStart(2, "0")}
+        </p>
       </div>
     </section>
   );

@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Route } from "next";
 import Link from "next/link";
+import { Bricolage_Grotesque } from "next/font/google";
 
+import { LilDiscCase } from "@/components/lil-disc/lil-disc-case";
+import { CEP_ALBUM_SECOND_HALF_LABEL } from "@/domain/commerce/cart-pricing";
 import {
   LIL_DISC_HERO_POSTER,
   LIL_DISC_HERO_VIDEO,
@@ -15,8 +18,31 @@ import type { Product } from "@/domain/catalog/types";
 import { selectCartCount, useCartStore } from "@/stores/cart-store";
 import "./lil-disc-shop.css";
 
+const lilDisplay = Bricolage_Grotesque({
+  subsets: ["latin", "latin-ext"],
+  weight: "800",
+  variable: "--font-lil-display",
+  display: "swap",
+});
+
+const LIL_DISC_SLEEVE = "/images/lil-disc-sleeve.webp";
+const CAMPAIGN_COPY = "İkinci ürün %50 indirimli";
+const CAMPAIGN_ACTIVE = Boolean(CEP_ALBUM_SECOND_HALF_LABEL);
+
 function priceLabel(priceMinor: number) {
   return `${Math.round(priceMinor / 100)} TL`;
+}
+
+function useDetailPane() {
+  const [pane, setPane] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 361px) and (max-width: 899px)");
+    const sync = () => setPane(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+  return pane;
 }
 
 export function LilDiscShop({
@@ -31,6 +57,10 @@ export function LilDiscShop({
   const cartHydrated = useCartStore((state) => state.hasHydrated);
   const [addedId, setAddedId] = useState<string | null>(null);
   const addedTimer = useRef<number>(0);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [requestOpen, setRequestOpen] = useState(false);
+  const [tickerPaused, setTickerPaused] = useState(false);
+  const detailPane = useDetailPane();
 
   function addAlbum(productId: string) {
     addLine({ productId, quantity: 1 });
@@ -41,15 +71,31 @@ export function LilDiscShop({
 
   useEffect(() => () => window.clearTimeout(addedTimer.current), []);
 
+  useEffect(() => {
+    if (window.location.hash === "#album-iste") setRequestOpen(true);
+  }, []);
+
+  const tickerItems = useMemo(() => Array.from({ length: 8 }, () => CAMPAIGN_COPY), []);
+
+  function toggleAlbum(productId: string, next: boolean) {
+    setOpenId(next ? productId : null);
+  }
+
+  function openRequest() {
+    setRequestOpen(true);
+  }
+
   return (
-    <div className="lil-shop" data-lil-shop="">
+    <div className={`${lilDisplay.variable} lil-shop`} data-lil-shop="">
       <header className="lil-nav">
         <Link href={destination.href} className="lil-nav-brand">
           LIL’DISC
         </Link>
         <nav className="lil-nav-links" aria-label="LIL’DISC">
           <a href="#albumler">Albümler</a>
-          <a href="#album-iste">Albüm iste</a>
+          <a href="#album-iste" onClick={openRequest}>
+            Albüm iste
+          </a>
           <Link href={"/sepet" as Route} className="lil-nav-cart">
             Sepet
             <span className="lil-nav-count">{cartHydrated ? cartCount : 0}</span>
@@ -60,40 +106,52 @@ export function LilDiscShop({
       <main id="ana-icerik">
         <section className="lil-hero" aria-labelledby="lil-hero-title">
           <LilHeroMedia poster={destination.heroPoster || LIL_DISC_HERO_POSTER} />
-          <div className="lil-hero-copy">
-            <h1 id="lil-hero-title">NFC özellikli mini CD anahtarlık</h1>
-            <p>Telefonuna yaklaştır, albümü dinle.</p>
-            <p className="lil-deal">2. ürün %50 indirimli</p>
-            <a href="#albumler">Albümleri keşfet</a>
-          </div>
         </section>
+
+        {CAMPAIGN_ACTIVE ? (
+          <aside className="lil-ticker" data-paused={tickerPaused ? "true" : "false"}>
+            <p className="lil-ticker-sr">{CAMPAIGN_COPY}</p>
+            <button
+              type="button"
+              className="lil-ticker-toggle"
+              aria-pressed={tickerPaused}
+              onClick={() => setTickerPaused((value) => !value)}
+            >
+              {tickerPaused ? "Oynat" : "Durdur"}
+            </button>
+            <div className="lil-ticker-mask" aria-hidden="true">
+              <div className="lil-ticker-track">
+                {[0, 1].map((copy) => (
+                  <div key={copy} className="lil-ticker-copy">
+                    {tickerItems.map((text, index) => (
+                      <span key={`${copy}-${index}`}>
+                        {text}
+                        <span className="lil-ticker-disc" />
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </aside>
+        ) : null}
 
         <section className="lil-albums" id="albumler" aria-labelledby="lil-albums-title">
-          <h2 id="lil-albums-title">Albümler</h2>
-          <ul className="lil-grid">
-            {albums.map((album) => (
-              <li key={album.id} className="lil-card">
-                {album.media[0]?.url ? (
-                  <img src={album.media[0].url} alt="" width={640} height={640} />
-                ) : null}
-                <div>
-                  <h3>{album.name}</h3>
-                  <p>{priceLabel(album.priceMinor)}</p>
-                  <p className="lil-card-deal">2. ürün %50 indirimli</p>
-                </div>
-                <button
-                  type="button"
-                  data-added={addedId === album.id ? "true" : "false"}
-                  onClick={() => addAlbum(album.id)}
-                >
-                  {addedId === album.id ? "Eklendi" : "Sepete ekle"}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <header className="lil-collection">
+            <img src={LIL_DISC_SLEEVE} alt="" />
+            <h2 id="lil-albums-title">Albümünü seç.</h2>
+          </header>
+          <AlbumGrid
+            albums={albums}
+            openId={openId}
+            detailPane={detailPane}
+            addedId={addedId}
+            onToggle={toggleAlbum}
+            onAdd={addAlbum}
+          />
         </section>
 
-        <AlbumRequestForm />
+        <AlbumRequestForm open={requestOpen} onOpen={openRequest} />
       </main>
 
       <footer className="lil-foot">
@@ -104,6 +162,79 @@ export function LilDiscShop({
         ) : null}
       </footer>
     </div>
+  );
+}
+
+function AlbumGrid({
+  albums,
+  openId,
+  detailPane,
+  addedId,
+  onToggle,
+  onAdd,
+}: {
+  albums: Product[];
+  openId: string | null;
+  detailPane: boolean;
+  addedId: string | null;
+  onToggle: (productId: string, next: boolean) => void;
+  onAdd: (productId: string) => void;
+}) {
+  const cols = detailPane ? 2 : 0;
+  const nodes: Array<{ key: string; album: Product; kind: "card" | "detail" }> = [];
+
+  albums.forEach((album, index) => {
+    nodes.push({ key: album.id, album, kind: "card" });
+    if (!detailPane) return;
+    const rowStart = index - (index % cols);
+    const rowEnd = Math.min(albums.length - 1, rowStart + cols - 1);
+    if (index !== rowEnd) return;
+    const opened = albums.slice(rowStart, rowEnd + 1).find((item) => item.id === openId);
+    if (opened) {
+      nodes.push({ key: `${opened.id}-detail`, album: opened, kind: "detail" });
+    }
+  });
+
+  return (
+    <ul className="lil-grid">
+      {nodes.map((node) => {
+        if (node.kind === "detail") {
+          return (
+            <li key={node.key} className="lil-detail">
+              <LilDiscCase
+                album={node.album}
+                open
+                forceOpen
+                onOpenChange={(next) => onToggle(node.album.id, next)}
+              />
+            </li>
+          );
+        }
+        const selected = openId === node.album.id;
+        return (
+          <li key={node.key} className="lil-card" data-open={selected ? "true" : "false"}>
+            <LilDiscCase
+              album={node.album}
+              open={selected}
+              lockClosed={detailPane}
+              onOpenChange={(next) => onToggle(node.album.id, next)}
+            />
+            <div className="lil-card-meta">
+              <h3>{node.album.name}</h3>
+              <p>{priceLabel(node.album.priceMinor)}</p>
+            </div>
+            <button
+              type="button"
+              className="lil-buy"
+              data-added={addedId === node.album.id ? "true" : "false"}
+              onClick={() => onAdd(node.album.id)}
+            >
+              {addedId === node.album.id ? "Eklendi" : "Sepete ekle"}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -126,51 +257,80 @@ function LilHeroMedia({ poster }: { poster: string }) {
     setPaused(true);
   }
 
+  const overlay = (
+    <div className="lil-hero-overlay">
+      <p className="lil-hero-kicker">NFC’Lİ MİNİ CD ANAHTARLIK</p>
+      <h1 id="lil-hero-title">Albümün yanında.</h1>
+      <p className="lil-hero-lede">Telefonuna yaklaştır, albümü dinle.</p>
+      <a href="#albumler">Albümleri keşfet</a>
+    </div>
+  );
+  const ledeBelow = (
+    <p className="lil-hero-lede-below">Telefonuna yaklaştır, albümü dinle.</p>
+  );
+
   if (mode === "none") {
-    return <div className="lil-hero-media" aria-hidden="true" />;
+    return (
+      <>
+        <div className="lil-hero-media">
+          {overlay}
+        </div>
+        {ledeBelow}
+      </>
+    );
   }
 
   if (mode === "image") {
     return (
-      <div className="lil-hero-media">
-        <img
-          src={poster}
-          alt=""
-          onError={() => setMode("none")}
-        />
-      </div>
+      <>
+        <div className="lil-hero-media">
+          <img src={poster} alt="" onError={() => setMode("none")} />
+          {overlay}
+        </div>
+        {ledeBelow}
+      </>
     );
   }
 
   return (
-    <div className="lil-hero-media">
-      <video
-        key={mode}
-        ref={videoRef}
-        data-project-hero-video="lil-disc"
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        poster={poster}
-        disablePictureInPicture
-        controlsList="nofullscreen nodownload noremoteplayback"
-        onError={() => setMode(mode === "preferred" ? "fallback" : "image")}
-      >
-        <source
-          src={mode === "preferred" ? LIL_DISC_HERO_VIDEO : LIL_DISC_HERO_VIDEO_FALLBACK}
-          type="video/mp4"
-        />
-      </video>
-      <button type="button" className="lil-hero-pause" onClick={togglePause}>
-        {paused ? "Oynat" : "Duraklat"}
-      </button>
-    </div>
+    <>
+      <div className="lil-hero-media">
+        <video
+          key={mode}
+          ref={videoRef}
+          data-project-hero-video="lil-disc"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          poster={poster}
+          disablePictureInPicture
+          controlsList="nofullscreen nodownload noremoteplayback"
+          onError={() => setMode(mode === "preferred" ? "fallback" : "image")}
+        >
+          <source
+            src={mode === "preferred" ? LIL_DISC_HERO_VIDEO : LIL_DISC_HERO_VIDEO_FALLBACK}
+            type="video/mp4"
+          />
+        </video>
+        <button type="button" className="lil-hero-pause" onClick={togglePause}>
+          {paused ? "Oynat" : "Duraklat"}
+        </button>
+        {overlay}
+      </div>
+      {ledeBelow}
+    </>
   );
 }
 
-function AlbumRequestForm() {
+function AlbumRequestForm({
+  open,
+  onOpen,
+}: {
+  open: boolean;
+  onOpen: () => void;
+}) {
   const [status, setStatus] = useState<"idle" | "sending" | "ok" | "error">("idle");
   const [message, setMessage] = useState("");
   const [artist, setArtist] = useState("");
@@ -208,50 +368,57 @@ function AlbumRequestForm() {
 
   return (
     <section className="lil-request" id="album-iste" aria-labelledby="lil-request-title">
-      <h2 id="lil-request-title">İstediğin albümü yaz, tasarlayalım.</h2>
-      <form onSubmit={(event) => void onSubmit(event)}>
-        <label>
-          Sanatçı
-          <input
-            name="artist"
-            required
-            minLength={2}
-            maxLength={120}
-            value={artist}
-            onChange={(event) => setArtist(event.target.value)}
-          />
-        </label>
-        <label>
-          Albüm adı
-          <input
-            name="albumName"
-            required
-            minLength={1}
-            maxLength={200}
-            value={albumName}
-            onChange={(event) => setAlbumName(event.target.value)}
-          />
-        </label>
-        <label>
-          E-posta
-          <input
-            name="email"
-            type="email"
-            required
-            maxLength={160}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </label>
-        <button type="submit" disabled={status === "sending"}>
-          {status === "sending" ? "Gönderiliyor…" : "İstek gönder"}
+      <h2 id="lil-request-title">Aradığın albüm yok mu?</h2>
+      <p className="lil-request-copy">Sanatçıyı ve albümü yaz, isteğini bize gönder.</p>
+      {open ? (
+        <form onSubmit={(event) => void onSubmit(event)}>
+          <label>
+            Sanatçı
+            <input
+              name="artist"
+              required
+              minLength={2}
+              maxLength={120}
+              value={artist}
+              onChange={(event) => setArtist(event.target.value)}
+            />
+          </label>
+          <label>
+            Albüm adı
+            <input
+              name="albumName"
+              required
+              minLength={1}
+              maxLength={200}
+              value={albumName}
+              onChange={(event) => setAlbumName(event.target.value)}
+            />
+          </label>
+          <label>
+            E-posta
+            <input
+              name="email"
+              type="email"
+              required
+              maxLength={160}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </label>
+          <button type="submit" disabled={status === "sending"}>
+            {status === "sending" ? "Gönderiliyor…" : "İstek gönder"}
+          </button>
+          {message ? (
+            <p role="status" data-lil-request={status}>
+              {message}
+            </p>
+          ) : null}
+        </form>
+      ) : (
+        <button type="button" className="lil-request-open" onClick={onOpen}>
+          Albüm iste
         </button>
-        {message ? (
-          <p role="status" data-lil-request={status}>
-            {message}
-          </p>
-        ) : null}
-      </form>
+      )}
     </section>
   );
 }

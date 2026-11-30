@@ -29,13 +29,15 @@ html[data-home-industrial][data-header-compact] header .shell {
 }
 
 .octo-band-title {
-  margin: 0;
-  max-width: 16ch;
+  margin: 0 auto;
+  max-width: 18ch;
+  text-align: center;
   font-family: var(--font-display), var(--font-jakarta), sans-serif;
-  font-size: clamp(1.9rem, 6vw, 2.6rem);
+  font-size: clamp(1.85rem, 5.4vw, 2.85rem);
   font-weight: 700;
-  letter-spacing: 0.02em;
-  line-height: 1.08;
+  letter-spacing: 0.045em;
+  line-height: 0.98;
+  text-transform: uppercase;
   color: var(--octo-ivory-ink);
 }
 
@@ -45,7 +47,8 @@ html[data-home-industrial][data-header-compact] header .shell {
 
 .octo-band-lede {
   max-width: 38ch;
-  margin: 0.7rem 0 0;
+  margin: 0.7rem auto 0;
+  text-align: center;
   font-size: 1rem;
   line-height: 1.5;
   color: rgb(241 236 227 / 0.78);
@@ -146,9 +149,100 @@ html[data-home-industrial][data-header-compact] header .shell {
   color: var(--octo-ivory-ink);
 }
 
+.octo-idea-ticket {
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+  width: min(34rem, 100%);
+  margin: 1.5rem auto 0;
+  padding: 1.2rem 1.35rem 1.3rem;
+  border: 1px solid rgb(232 204 150 / 0.32);
+  border-radius: 1.15rem;
+  background:
+    linear-gradient(180deg, rgb(48 32 20 / 0.94), rgb(16 11 8 / 0.96));
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.28);
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+  animation: octo-idea-in 780ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.octo-idea-stamp {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #c08a4a;
+}
+
+.octo-idea-type {
+  display: block;
+  overflow: hidden;
+  width: 0;
+  margin: 0 auto;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(1.2rem, 3.4vw, 1.7rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  border-right: 2px solid #c08a4a;
+  animation: octo-idea-type 4.6s steps(24) infinite;
+}
+
+.octo-idea-cta {
+  display: inline-flex;
+  min-height: 2.4rem;
+  align-items: center;
+  padding: 0 1rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #edd4a8 0%, #c4844e 50%, #8d5426 100%);
+  color: #16100b;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+@keyframes octo-idea-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes octo-idea-type {
+  0%,
+  8% {
+    width: 0;
+  }
+  42%,
+  78% {
+    width: 26ch;
+  }
+  100% {
+    width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .octo-idea-ticket,
+  .octo-idea-type {
+    animation: none;
+  }
+
+  .octo-idea-type {
+    width: auto;
+    border-right: 0;
+    white-space: normal;
+  }
+}
+
 .octo-start-links {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.85rem 1.4rem;
   margin: 1.15rem 0 0;
   font-size: 0.98rem;
@@ -241,9 +335,9 @@ html[data-home-industrial][data-header-compact] header .shell {
   transition: opacity 600ms ease, transform 600ms ease;
 }
 
+.octo-story-tentacle,
 .octo-story-tentacle[data-active="true"] {
-  opacity: 1;
-  transform: none;
+  display: none;
 }
 
 .octo-story-steps {
@@ -281,15 +375,19 @@ html[data-home-industrial][data-header-compact] header .shell {
 }
 
 .octo-rail-head {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  justify-content: space-between;
+  justify-content: center;
   gap: 0.8rem;
   margin-bottom: 1.1rem;
 }
 
 .octo-rail-tools {
+  position: absolute;
+  right: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   gap: 0.7rem;
@@ -451,11 +549,8 @@ html[data-home-industrial][data-header-compact] header .shell {
 }
 
 .octo-universe-logo {
-  position: absolute;
-  top: 0.9rem;
-  left: 0.9rem;
-  z-index: 2;
-  height: 1.6rem;
+  position: static;
+  height: 1.15rem;
   width: auto;
 }
 
@@ -507,9 +602,11 @@ html[data-home-industrial][data-header-compact] header .shell {
   position: relative;
   z-index: 1;
   display: grid;
+  justify-items: center;
   gap: 0.7rem;
   max-width: 28rem;
   padding: 1.5rem 1.2rem;
+  text-align: center;
 }
 
 .octo-wholesale-copy h2 {
@@ -632,5 +729,369 @@ html[data-home-industrial][data-header-compact] header .shell {
   .octo-story-tentacle {
     opacity: 1;
     transform: none;
+  }
+}
+
+.octo-premium {
+  overflow-x: clip;
+  --octo-abyss: #050605;
+  --octo-near-black: #0b0907;
+  --octo-mineral: #1b110b;
+  --octo-copper: #6e3f24;
+  --octo-bronze: #a66c3f;
+  --octo-honey: #c8945b;
+  --octo-champagne: #d9b984;
+  --octo-ivory: #efe3ce;
+}
+
+.octo-premium .octo-band {
+  padding: clamp(4.5rem, 10vw, 6rem) 0;
+}
+
+.octo-band-shell {
+  width: min(72rem, calc(100% - 2.5rem));
+}
+
+.octo-band-copper {
+  background: transparent;
+  color: var(--octo-ivory);
+}
+
+.octo-band-copper .octo-start-cta-ghost {
+  border-color: rgb(239 227 206 / 0.45);
+  color: #efe3ce;
+}
+
+.octo-band-copper .octo-start-links a {
+  color: #d9b984;
+}
+
+.octo-band-umber,
+.atelier-cave-copy .octo-band-umber,
+.atelier-cave-copy .octo-band-obsidian,
+.octo-band-obsidian,
+.octo-band-void {
+  background: transparent;
+}
+
+.octo-journey {
+  pointer-events: none;
+  position: absolute;
+  top: 88vh;
+  right: 0;
+  bottom: 8rem;
+  left: 0;
+  z-index: 1;
+  width: 100%;
+  height: auto;
+  opacity: 0.42;
+}
+
+.octo-journey-stroke {
+  filter: drop-shadow(0 0 6px rgb(217 185 132 / 0.25));
+}
+
+.octo-portal-grid {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.octo-portal {
+  position: relative;
+  overflow: hidden;
+  min-height: 22rem;
+  border: 1px solid rgb(217 185 132 / 0.18);
+  background: #1b110b;
+  clip-path: none;
+}
+
+.octo-portal-media {
+  position: absolute;
+  inset: 0;
+}
+
+.octo-portal-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgb(5 6 5 / 0.1), rgb(11 9 7 / 0.82)),
+    url("/images/home-atelier/cave-sand-bg.webp") center / cover;
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+}
+
+.octo-portal-copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.55rem;
+  align-content: end;
+  min-height: 22rem;
+  padding: 1.3rem 1.15rem 1.4rem;
+}
+
+.octo-portal-copy h3 {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(1.35rem, 4vw, 1.7rem);
+  letter-spacing: 0.06em;
+}
+
+.octo-portal-copy p {
+  margin: 0;
+  max-width: 34ch;
+  font-family: var(--font-jakarta), sans-serif;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: rgb(239 227 206 / 0.82);
+}
+
+.octo-portal:hover,
+.octo-portal:focus-within {
+  outline: 1px solid rgb(217 185 132 / 0.45);
+  outline-offset: 3px;
+}
+
+.octo-portal[data-reveal="sand-wipe"] {
+  animation: octo-sand-wipe 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.octo-portal[data-reveal="mineral"] {
+  animation: octo-mineral-emerge 1.15s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes octo-sand-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+    filter: saturate(0.6);
+  }
+  to {
+    clip-path: none;
+    filter: none;
+  }
+}
+
+@keyframes octo-mineral-emerge {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.98);
+    filter: brightness(0.45);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.octo-cinematic-rail > li {
+  flex-basis: 88%;
+}
+
+.octo-equal-card:hover .octo-equal-media img,
+.octo-equal-card:focus-visible .octo-equal-media img {
+  transform: scale(1.07);
+}
+
+.octo-equal-media img {
+  transition: transform 1.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.octo-universe-card[data-chamber="orbia"] {
+  background: #120814;
+  box-shadow: inset 0 0 40px rgb(70 28 58 / 0.35);
+}
+
+.octo-universe-card[data-chamber="memoora"] {
+  background: #efe3ce;
+  color: #1b110b;
+}
+
+.octo-universe-card[data-chamber="memoora"] .octo-universe-copy {
+  background: linear-gradient(180deg, transparent, rgb(27 17 11 / 0.55));
+}
+
+.octo-universe-card[data-chamber="lil-disc"] {
+  background: #c8945b;
+}
+
+.octo-band-island {
+  position: relative;
+  z-index: 2;
+  margin: 0 0.85rem 1.5rem;
+  padding: clamp(3.2rem, 7vw, 4.6rem) 0;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgb(239 227 206 / 0.94), #efe3ce 40%, #e4d3b4),
+    url("/images/home-atelier/cave-sand-bg.webp") center / cover;
+  color: #1b110b;
+  clip-path: none;
+  box-shadow: 0 24px 40px rgb(5 6 5 / 0.35);
+}
+
+.octo-shop-card:hover,
+.octo-shop-card:focus-within {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 28px rgb(27 17 11 / 0.16);
+  outline: 1px solid #6e3f24;
+}
+
+.octo-shop-card {
+  transition: transform 280ms ease, box-shadow 280ms ease;
+}
+
+.octo-shop-card:hover .octo-shop-media img,
+.octo-shop-card:focus-within .octo-shop-media img {
+  transform: scale(1.04);
+}
+
+.octo-shop-media img {
+  transition: transform 380ms ease;
+}
+
+body:has(.octo-world) [data-site-footer] > .octo-seabed,
+html[data-home-industrial] [data-site-footer] > .octo-seabed {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  contain: paint;
+}
+
+html[data-home-industrial] .octo-seabed-dune {
+  position: absolute;
+  right: -8%;
+  left: -8%;
+  height: 7rem;
+  background:
+    url("/images/home-atelier/cave-sand-bg.webp") center / cover,
+    linear-gradient(180deg, transparent, #c8945b);
+  opacity: 0.55;
+  mix-blend-mode: multiply;
+}
+
+html[data-home-industrial] .octo-seabed-dune-back {
+  bottom: 2.4rem;
+  height: 6rem;
+  filter: brightness(0.45);
+  clip-path: ellipse(78% 70% at 50% 100%);
+}
+
+html[data-home-industrial] .octo-seabed-dune-fore {
+  bottom: 0;
+  height: 4.6rem;
+  opacity: 0.7;
+  clip-path: ellipse(90% 80% at 50% 100%);
+  transform: translate3d(0, calc(var(--octo-depth, 0) * -10px), 0);
+}
+
+html[data-home-industrial] .octo-seabed-rock {
+  position: absolute;
+  bottom: 1.6rem;
+  left: 12%;
+  width: 7rem;
+  height: 2.4rem;
+  border-radius: 70% 40% 50% 60%;
+  background: #1b110b;
+  opacity: 0.85;
+}
+
+html[data-home-industrial] .octo-seabed-object {
+  position: absolute;
+  right: 18%;
+  bottom: 1.2rem;
+  width: 2.4rem;
+  height: 1.1rem;
+  border-radius: 40%;
+  background: #d9b984;
+  opacity: 0.35;
+}
+
+html[data-home-industrial] [data-site-footer] {
+  position: relative;
+  overflow: hidden;
+  padding-bottom: 2.5rem;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgb(217 185 132 / 0.12), transparent 46%),
+    #050605;
+}
+
+html[data-home-industrial] [data-site-footer] .shell,
+html[data-home-industrial] [data-site-footer] [data-site-footer-mobile] {
+  position: relative;
+  z-index: 1;
+}
+
+.octo-premium .octo-tentacle {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .octo-portal-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  .octo-story {
+    min-height: 0;
+  }
+
+  .octo-story-layout {
+    position: relative;
+    min-height: 0;
+    align-items: start;
+  }
+
+  .octo-cinematic-rail > li:nth-child(odd) {
+    flex-basis: 26%;
+  }
+
+  .octo-cinematic-rail > li:nth-child(even) {
+    flex-basis: 22%;
+  }
+
+  .octo-cinematic-rail > li:nth-child(3n) {
+    flex-basis: 28%;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .octo-rail-tools {
+    position: static;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .octo-band-shell {
+    width: min(72rem, calc(100% - 2.5rem));
+  }
+
+  .octo-story-steps li {
+    position: sticky;
+    top: 4.4rem;
+    z-index: 2;
+    background: rgb(11 9 7 / 0.88);
+  }
+
+  .octo-cinematic-rail > li {
+    flex-basis: 88%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .octo-portal,
+  .octo-shop-card,
+  .octo-equal-media,
+  .octo-journey-stroke {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .octo-journey-stroke {
+    stroke-dashoffset: 0 !important;
   }
 }

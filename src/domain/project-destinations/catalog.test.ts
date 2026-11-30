@@ -49,7 +49,7 @@ describe("project category destinations", () => {
     expect(findProjectCatalogProduct("proj-memoora-keychain")?.priceMinor).toBe(5_400);
     const discs = listProjectDisplayProducts("lil-disc");
     expect(discs.map((item) => item.name)).toEqual([
-      "Manifesto",
+      "Manifest",
       "Nevermind",
       "Master of Puppets",
       "Kadın",

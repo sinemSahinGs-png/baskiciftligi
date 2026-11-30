@@ -114,7 +114,7 @@ export function SiteFooterMobile({
   return (
     <div className="md:hidden" data-site-footer-mobile="">
       <div className="max-w-none px-4 py-3">
-        <Logo inverted />
+        <Logo inverted showMark={false} />
         <p className="mt-2 max-w-sm text-sm leading-5 text-muted-light">{description}</p>
 
         <div className="mt-3">

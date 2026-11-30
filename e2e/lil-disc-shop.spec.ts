@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const albums = [
-  "Manifesto",
+  "Manifest",
   "Nevermind",
   "Master of Puppets",
   "Kadın",
@@ -22,7 +22,7 @@ test.describe("LIL’ DISC shop", () => {
     await page.goto("/kategori/lil-disc");
 
     await expect(page.getByRole("heading", { name: "NFC özellikli mini CD anahtarlık" })).toBeVisible();
-    await expect(page.locator(".lil-hero-copy")).toContainText("2. ürün %50 indirimli");
+    await expect(page.locator("#albumler .lil-deal")).toContainText("2. ürün %50 indirimli");
     await page.getByRole("link", { name: "Albümleri keşfet" }).click();
     await expect(page.locator("#albumler")).toBeInViewport();
 
@@ -52,9 +52,9 @@ test.describe("LIL’ DISC shop", () => {
 
     await page.getByRole("navigation", { name: "LIL’DISC" }).getByRole("link", { name: /Sepet/ }).click();
     await expect(page).toHaveURL(/\/sepet/);
-    await expect(page.getByRole("link", { name: "Manifesto" })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("button", { name: /Manifesto ürününü sepetten çıkar/ }).click();
-    await expect(page.getByRole("link", { name: "Manifesto" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Manifest" })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /Manifest ürününü sepetten çıkar/ }).click();
+    await expect(page.getByRole("link", { name: "Manifest" })).toHaveCount(0);
 
     await page.goto("/kategori/lil-disc");
     await page.locator(".lil-card").nth(1).getByRole("button", { name: "Sepete ekle" }).click();

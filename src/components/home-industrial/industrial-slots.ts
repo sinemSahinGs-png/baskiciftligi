@@ -14,6 +14,18 @@ export const industrialAssets = {
   printerFarm: "/images/home-industrial/printer-farm.png",
 } as const;
 
+export const mineralCutouts = {
+  portalVaseWire: "/images/home-industrial/portal-vase-wire.webp",
+  portalVaseFinish: "/images/home-industrial/portal-vase-finish.webp",
+  wholesaleDragon: "/images/home-industrial/wholesale-dragon-embed.webp",
+  pathReadyModel: "/images/home-industrial/path-ready-model.webp",
+  filmStlPreview: "/images/home-industrial/film-stl-preview.png",
+  filmMonitor: "/images/home-industrial/film-monitor.png",
+  startFilePhoto: "/images/octo-atelier-v2/dosyam-hazir.webp",
+  startFindPhoto: "/images/octo-atelier-v2/hazir-modeller.webp",
+  wholesaleBanner: "/images/octo-atelier-v2/toptan.webp",
+} as const;
+
 export const RESIN_SPECIMEN_SRC = "/images/home-industrial/material-resin.png";
 
 export type IndustrialAssetPath =
