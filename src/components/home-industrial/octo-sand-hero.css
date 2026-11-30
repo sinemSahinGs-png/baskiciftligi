@@ -571,10 +571,6 @@
   .octo-tv-scroll {
     bottom: 0.55rem;
   }
-
-  .octo-sand-abyss {
-    display: none;
-  }
 }
 
 @media (max-width: 359.98px) {
@@ -598,47 +594,5 @@
   .octo-tv-scroll {
     animation: none;
     transition: none;
-  }
-}
-
-.octo-sand-abyss {
-  pointer-events: none;
-  position: relative;
-  z-index: 2;
-  margin-top: -11.5rem;
-  margin-bottom: -2.25rem;
-  background: linear-gradient(180deg, transparent 0 18%, #020507 46%);
-}
-
-.octo-sand-abyss-frame {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 3 / 4;
-  overflow: hidden;
-  background: transparent;
-  -webkit-mask-image: linear-gradient(180deg, #000 0 70%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0 70%, transparent 100%);
-}
-
-.octo-sand-abyss-image {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 0%;
-}
-
-@media (min-width: 768px) {
-  .octo-sand-abyss {
-    margin-top: -8.75rem;
-    margin-bottom: -2.5rem;
-  }
-
-  .octo-sand-abyss-frame {
-    aspect-ratio: 8 / 3;
-  }
-
-  .octo-sand-abyss-image {
-    object-position: 50% 50%;
   }
 }

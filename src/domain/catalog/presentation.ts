@@ -61,6 +61,7 @@ export const categoryClusters: Record<string, string[]> = {
   "organizasyon-urunleri": ["kisiye-ozel-urunler", "kurumsal-promosyon"],
   "kurumsal-promosyon": ["organizasyon-urunleri", "fonksiyonel-parcalar"],
   "yeni-gelenler": ["ev-ve-dekorasyon", "biblo-ve-heykel"],
+  "oyuncak-hareketli-modeller": ["biblo-ve-heykel", "masaustu-aksesuarlari"],
 };
 
 export function relatedCategorySlugs(slug: string) {

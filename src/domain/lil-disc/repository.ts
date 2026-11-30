@@ -33,7 +33,10 @@ export async function listLilDiscAlbumRecords(): Promise<LilDiscAlbumRecord[]> {
   }
   return data.map((row, index) => ({
     id: String(row.id),
-    name: String(row.name),
+    name:
+      String(row.name) === "Manifesto" || String(row.name) === "Manifessto"
+        ? "Manifest"
+        : String(row.name),
     description: String(row.description ?? "NFC özellikli mini CD anahtarlık."),
     image: String(row.image_url),
     priceMinor: Number(row.price_minor),

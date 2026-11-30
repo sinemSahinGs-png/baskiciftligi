@@ -1,10 +1,9 @@
-import { AtelierCave } from "@/components/home-industrial/atelier-cave";
-import { CompactFaq } from "@/components/home-industrial/compact-faq";
-import { HomeCategories } from "@/components/home-industrial/home-categories";
-import { HomeTrust } from "@/components/home-industrial/home-trust";
 import { IdeaCommand } from "@/components/home-industrial/idea-command";
 import { IndustrialHeaderEffects } from "@/components/home-industrial/industrial-header";
+import { OctoCaveAtmosphere } from "@/components/home-industrial/octo-cave-atmosphere";
+import { OctoJourneyPath } from "@/components/home-industrial/octo-journey-path";
 import { OctoProducts } from "@/components/home-industrial/octo-products";
+import { OctoSandDissolve } from "@/components/home-industrial/octo-sand-dissolve";
 import { OctoUniverse } from "@/components/home-industrial/octo-universe";
 import { ProductionStory } from "@/components/home-industrial/production-story";
 import { ScrollThemeProvider } from "@/components/home-industrial/scroll-theme-provider";
@@ -17,15 +16,18 @@ import "./home-industrial.css";
 import "./home-story.css";
 import "./atelier-story.css";
 import "./home-premium.css";
+import "./octo-descent.css";
 
 export function IndustrialHome({
   products,
   materials,
   readyModels,
+  catalogStatus,
 }: {
   products: Product[];
   materials: Material[];
   readyModels: ReadyModelCard[];
+  catalogStatus: "populated" | "empty-preview" | "empty";
 }) {
   void materials;
   void readyModels;
@@ -35,16 +37,17 @@ export function IndustrialHome({
       <IndustrialHeaderEffects />
       <ScrollThemeProvider />
       <IdeaCommand />
-      <StartPath />
-      <AtelierCave>
+      <OctoSandDissolve />
+      <div className="octo-below-hero">
+        <span id="atolye" className="octo-hash-anchor" />
+        <OctoCaveAtmosphere />
+        <OctoJourneyPath />
+        <StartPath />
         <ProductionStory />
-        <HomeCategories products={products} />
         <OctoUniverse />
-      </AtelierCave>
-      <OctoProducts products={products} />
-      <WholesaleBand />
-      <HomeTrust />
-      <CompactFaq />
+        <OctoProducts products={products} catalogStatus={catalogStatus} />
+        <WholesaleBand />
+      </div>
     </div>
   );
 }

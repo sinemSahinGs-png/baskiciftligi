@@ -192,13 +192,15 @@ export interface LilDiscAlbumInput {
   name: string;
   description: string;
   image: string;
+  innerImage?: string;
+  discImage?: string;
   priceMinor: number;
 }
 
 const CEP_SINGLES = [
   {
     id: "gece-dansi",
-    name: "Manifesto",
+    name: "Manifest",
     description: "NFC özellikli mini CD anahtarlık.",
     image: "/categories/lil-disc/manifesto.webp?v=2",
     priceMinor: 20_000,
@@ -276,17 +278,11 @@ function memooraProducts(): Product[] {
 }
 
 export function defaultLilDiscAlbums(): LilDiscAlbumInput[] {
-  return CEP_SINGLES.map((item) => ({
-    id: item.id,
-    name: item.name,
-    description: item.description,
-    image: item.image,
-    priceMinor: item.priceMinor,
-  }));
+  return CEP_SINGLES.map((item) => ({ ...item }));
 }
 
 export function lilDiscProductFromAlbum(item: LilDiscAlbumInput): Product {
-  return product({
+  const next = product({
     id: `proj-cep-album-${item.id}`,
     slug: `cep-album-${item.id}`,
     name: item.name,
@@ -295,6 +291,27 @@ export function lilDiscProductFromAlbum(item: LilDiscAlbumInput): Product {
     image: item.image,
     source: "cep_album",
   });
+  if (item.innerImage) {
+    next.media.push({
+      id: `${next.id}-inner`,
+      type: "image",
+      url: item.innerImage,
+      alt: `${item.name} iç baskı`,
+      position: 1,
+      role: "detail",
+    });
+  }
+  if (item.discImage) {
+    next.media.push({
+      id: `${next.id}-disc`,
+      type: "image",
+      url: item.discImage,
+      alt: `${item.name} disk`,
+      position: 2,
+      role: "hover",
+    });
+  }
+  return next;
 }
 
 export function cepAlbumProducts(albums?: LilDiscAlbumInput[]): Product[] {

@@ -55,20 +55,9 @@ export function StoreCategoryBar() {
             {t(`categories.${item.slug}.name`)}
           </Link>
         ))}
-        {storefrontCategories.map((category) =>
-          category.comingSoon ? (
-            <span
-              key={category.slug}
-              className="store-cat store-cat-soon-item"
-              aria-disabled="true"
-              aria-label={`${t(`categories.${category.slug}.name`)}, ${t("common.comingSoon")}`}
-              data-category-slug={category.slug}
-              data-coming-soon="true"
-            >
-              <span>{t(`categories.${category.slug}.name`)}</span>
-              <span className="store-cat-soon">{t("common.comingSoon")}</span>
-            </span>
-          ) : (
+        {storefrontCategories
+          .filter((category) => !category.comingSoon)
+          .map((category) => (
             <Link
               key={category.slug}
               href={category.href}
@@ -78,8 +67,7 @@ export function StoreCategoryBar() {
             >
               {t(`categories.${category.slug}.name`)}
             </Link>
-          ),
-        )}
+          ))}
       </div>
     </nav>
   );

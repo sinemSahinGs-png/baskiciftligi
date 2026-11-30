@@ -50,6 +50,17 @@ export const demoCategories: Category[] = [
     isDemo: true,
   },
   {
+    id: "demo-category-toys",
+    slug: "oyuncak-hareketli-modeller",
+    name: "Oyuncak & Hareketli Modeller",
+    description: "Mafsallı, esnek ve fidget baskılar için seçki.",
+    imageUrl: categoryCoverPublicPath("oyuncak-hareketli-modeller"),
+    eyebrow: "Hareket",
+    isFeatured: true,
+    position: 3,
+    isDemo: true,
+  },
+  {
     id: "demo-category-desk",
     slug: "masaustu-aksesuarlari",
     name: "Masaüstü Aksesuarları",

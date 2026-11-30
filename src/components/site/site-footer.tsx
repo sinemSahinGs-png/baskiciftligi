@@ -2,6 +2,8 @@ import type { Route } from "next";
 import Link from "next/link";
 import { AtSign, Mail, Phone, Play } from "lucide-react";
 
+import "@/components/site/footer-plate.css";
+
 import { Logo } from "@/components/site/logo";
 import { SiteFooterMobile } from "@/components/site/site-footer-mobile";
 import { siteConfig } from "@/config/site";
@@ -26,16 +28,23 @@ export async function SiteFooter({
 
   return (
     <footer data-site-footer className="site-footer-brand octo-abyss-floor relative bg-deep-ink text-light-text">
+      <div className="octo-footer-scene">
+        <img
+          src="/images/home-industrial/footer-sand-panel.jpg"
+          alt=""
+          className="octo-footer-scene-photo"
+        />
+        <span className="octo-footer-light" aria-hidden="true" />
       <SiteFooterMobile description={footerDescription} />
 
-      <div className="shell relative hidden py-6 md:block">
-        <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-4">
+      <div className="octo-footer-panel hidden md:block">
+        <div className="octo-footer-top">
           <Logo inverted />
-          <p className="max-w-sm text-sm font-semibold leading-6">{footerHeading}</p>
+          <p className="octo-footer-heading">{footerHeading}</p>
         </div>
-        <div className="mt-5 grid gap-6 lg:grid-cols-4">
-          <div className="max-w-xs">
-            <p className="max-w-xs text-sm leading-6 text-muted-light">{footerDescription}</p>
+        <div className="octo-footer-grid">
+          <div className="octo-footer-blurb">
+            <p className="octo-footer-copy">{footerDescription}</p>
             {siteConfig.contact.email || siteConfig.contact.phone ? (
             <div className="mt-3 space-y-1.5 text-sm text-muted-light">
               {siteConfig.contact.email ? (
@@ -56,8 +65,8 @@ export async function SiteFooter({
             ) : null}
           </div>
           <nav aria-label={msg(messages, "footer.store")}>
-            <p className="text-sm font-semibold">{msg(messages, "footer.store")}</p>
-            <ul className="mt-2 space-y-0.5 text-sm text-muted-light">
+            <p className="octo-footer-nav-title">{msg(messages, "footer.store")}</p>
+            <ul className="octo-footer-links">
               <li>
                 <Link href={"/magaza" as Route} className="inline-flex min-h-8 items-center hover:text-light-text">
                   {msg(messages, "common.allProducts")}
@@ -76,8 +85,8 @@ export async function SiteFooter({
             </ul>
           </nav>
           <nav aria-label={msg(messages, "common.help")}>
-            <p className="text-sm font-semibold">{msg(messages, "common.help")}</p>
-            <ul className="mt-2 space-y-0.5 text-sm text-muted-light">
+            <p className="octo-footer-nav-title">{msg(messages, "common.help")}</p>
+            <ul className="octo-footer-links">
               <li>
                 <Link href={"/siparis-takip" as Route} className="inline-flex min-h-8 items-center hover:text-light-text">
                   {msg(messages, "common.track")}
@@ -96,8 +105,8 @@ export async function SiteFooter({
             </ul>
           </nav>
           <nav aria-label={msg(messages, "common.corporate")}>
-            <p className="text-sm font-semibold">{msg(messages, "common.corporate")}</p>
-            <ul className="mt-2 space-y-0.5 text-sm text-muted-light">
+            <p className="octo-footer-nav-title">{msg(messages, "common.corporate")}</p>
+            <ul className="octo-footer-links">
               <li>
                 <Link href={"/toptan" as Route} className="inline-flex min-h-8 items-center hover:text-light-text">
                   {msg(messages, "common.wholesale")}
@@ -117,7 +126,7 @@ export async function SiteFooter({
           </nav>
         </div>
 
-        <div className="mt-5 flex flex-col gap-3 border-t border-white/10 pt-4 text-xs text-muted-light sm:flex-row sm:items-center sm:justify-between">
+        <div className="octo-footer-legal">
           <p>
             © {new Date().getFullYear()} {siteConfig.name}
           </p>
@@ -156,6 +165,7 @@ export async function SiteFooter({
             ) : null}
           </div>
         </div>
+      </div>
       </div>
     </footer>
   );
