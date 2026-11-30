@@ -265,31 +265,34 @@ async function pollLabels() {
 }
 
 async function drainClientAutos() {
-  if (drainBusy || !autoOn() || !b1Printer.isConnected() || current.state?.queuePaused) return;
-  const pkg = (current.state?.packages ?? []).find((item) =>
-    shouldAutoPrintPackage({
-      orderNumber: item.orderNumber,
-      packageId: item.packageId,
-      tracking: item.cargoTrackingNumber,
-      trendyolStatus: item.trendyolStatus,
-    }),
-  );
-  if (!pkg) return;
+  if (drainBusy || !autoOn() || !b1Printer.isConnected()) return;
   drainBusy = true;
   try {
-    emit({
-      op: {
-        packageId: pkg.packageId,
-        phase: "sending",
-        detail: `Paket ${pkg.packageId} B1’e gönderiliyor.`,
-      },
-    });
-    const result = await b1Printer.printTracking(
-      pkg.cargoTrackingNumber,
-      productLineFor(pkg),
-    );
-    if (result.payload) emit({ lastPayload: result.payload });
-    await applyB1Result(pkg.cargoTrackingNumber, { packageId: pkg.packageId, mode: "auto" }, result);
+    while (autoOn() && b1Printer.isConnected()) {
+      const pkg = (current.state?.packages ?? []).find((item) =>
+        shouldAutoPrintPackage({
+          orderNumber: item.orderNumber,
+          packageId: item.packageId,
+          tracking: item.cargoTrackingNumber,
+          trendyolStatus: item.trendyolStatus,
+        }),
+      );
+      if (!pkg) return;
+      emit({
+        op: {
+          packageId: pkg.packageId,
+          phase: "sending",
+          detail: `Paket ${pkg.packageId} B1’e gönderiliyor.`,
+        },
+      });
+      const result = await b1Printer.printTracking(
+        pkg.cargoTrackingNumber,
+        productLineFor(pkg),
+      );
+      if (result.payload) emit({ lastPayload: result.payload });
+      await applyB1Result(pkg.cargoTrackingNumber, { packageId: pkg.packageId, mode: "auto" }, result);
+      if (result.waitPrinter || !result.confirmed) return;
+    }
   } catch {
     /* sonraki taramada yeniden dener */
   } finally {
@@ -299,7 +302,7 @@ async function drainClientAutos() {
 
 export function syncB1RuntimeState(state: ShippingLabelState) {
   emit({ state });
-  if (autoOn() && current.connected && !current.state?.queuePaused) {
+  if (autoOn() && current.connected) {
     void drainB1Queue();
     void drainClientAutos();
   }
@@ -323,12 +326,12 @@ export function ensureB1PrintRuntime() {
     }
   });
   void pollLabels();
-  pollTimer = window.setInterval(() => void pollLabels(), 12_000);
+  pollTimer = window.setInterval(() => void pollLabels(), 6_000);
   drainTimer = window.setInterval(() => {
-    if (!autoOn() || !current.connected || current.state?.queuePaused) return;
+    if (!autoOn() || !current.connected) return;
     void drainB1Queue();
     void drainClientAutos();
-  }, 8_000);
+  }, 4_000);
   void pollTimer;
   void drainTimer;
 }

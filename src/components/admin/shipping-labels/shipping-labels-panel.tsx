@@ -793,8 +793,10 @@ export function ShippingLabelsPanel() {
               checked={Boolean(snapshot?.state.settings.autoPrintEnabled)}
               onChange={(event) => {
                 const enabled = event.target.checked;
-                const orders = (snapshot?.state.packages ?? []).map((pkg) => pkg.orderNumber);
-                const local = setAutoPrintEnabled(enabled, orders);
+                const picking = (snapshot?.state.packages ?? [])
+                  .filter((pkg) => pkg.trendyolStatus === "Picking")
+                  .map((pkg) => pkg.orderNumber);
+                const local = setAutoPrintEnabled(enabled, picking);
                 if (snapshot?.state) {
                   const state = overlayClientPrintState({
                     ...snapshot.state,
@@ -816,6 +818,11 @@ export function ShippingLabelsPanel() {
             />
             Otomatik
           </label>
+          {snapshot?.state.settings.autoPrintEnabled && !printerConnected ? (
+            <span className="text-xs font-semibold text-[var(--arcade-red,#e11d48)]">
+              Yazıcı bağlı değil — yeni barkod basılmaz
+            </span>
+          ) : null}
         </div>
         <form
           className="barkod-manual"

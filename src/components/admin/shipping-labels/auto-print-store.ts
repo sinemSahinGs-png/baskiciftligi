@@ -1,4 +1,8 @@
-import type { ShippingLabelState } from "@/domain/shipping-labels/types";
+import { isValidCargoTrackingNumber } from "@/domain/shipping-labels/tracking";
+import {
+  PROCESSING_STAGE_STATUS,
+  type ShippingLabelState,
+} from "@/domain/shipping-labels/types";
 
 const KEY = "octo-b1-auto-print";
 
@@ -33,12 +37,12 @@ export function saveAutoPrintStore(store: AutoPrintStore) {
   localStorage.setItem(KEY, JSON.stringify(store));
 }
 
-export function setAutoPrintEnabled(enabled: boolean, orderNumbers: string[]) {
+export function setAutoPrintEnabled(enabled: boolean, pickingOrderNumbers: string[]) {
   const current = loadAutoPrintStore();
   const next: AutoPrintStore = enabled
     ? {
         enabled: true,
-        baselineOrders: [...new Set(orderNumbers.filter(Boolean))],
+        baselineOrders: [...new Set(pickingOrderNumbers.filter(Boolean))],
         printedKeys: current.printedKeys,
         skippedKeys: current.skippedKeys,
       }
@@ -59,8 +63,8 @@ export function shouldAutoPrintPackage(input: {
 }): boolean {
   const store = loadAutoPrintStore();
   if (!store.enabled) return false;
-  if (input.trendyolStatus !== "Picking") return false;
-  if (!input.tracking.trim()) return false;
+  if (input.trendyolStatus !== PROCESSING_STAGE_STATUS) return false;
+  if (!isValidCargoTrackingNumber(input.tracking)) return false;
   if (store.baselineOrders.includes(input.orderNumber)) return false;
   const key = printKey(input.packageId, input.tracking);
   if (store.printedKeys.includes(key) || store.skippedKeys.includes(key)) return false;
