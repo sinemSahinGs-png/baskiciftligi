@@ -52,7 +52,9 @@ export function shippingLabelsDemoMode(): boolean {
 }
 
 export function listLoadedEnvFileNames(): string[] {
-  return ENV_FILE_CANDIDATES.filter((name) => existsSync(join(process.cwd(), name)));
+  return ENV_FILE_CANDIDATES.filter((name) =>
+    existsSync(join(/* turbopackIgnore: true */ process.cwd(), name)),
+  );
 }
 
 function sourceMeta(

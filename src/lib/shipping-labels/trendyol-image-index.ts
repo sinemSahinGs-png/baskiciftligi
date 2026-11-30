@@ -3,25 +3,35 @@ import "server-only";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import {
-  fetchTrendyolApprovedProducts,
-  fetchTrendyolProductsByBarcode,
-  isTrendyolConfigured,
-} from "@/providers/trendyol/client";
-import { trendyolProductImageHits } from "@/providers/trendyol/map";
+import { deriveShortProductName } from "@/domain/shipping-labels/label-summary";
 import {
   isDummyCatalogKey,
   normalizeMatchKey,
   type LineImageHit,
 } from "@/lib/shipping-labels/match-line-image";
-import { deriveShortProductName } from "@/domain/shipping-labels/label-summary";
+import {
+  fetchTrendyolApprovedProducts,
+  isTrendyolConfigured,
+} from "@/providers/trendyol/client";
+import {
+  trendyolImageUrl,
+  type TrendyolRawProduct,
+} from "@/providers/trendyol/map";
 
 const cacheFile = () =>
-  path.join(process.cwd(), ".octo-data", "trendyol-product-image-index.json");
+  path.join(/* turbopackIgnore: true */ process.cwd(), ".octo-data", "trendyol-product-image-index.json");
 
 type CacheFile = {
   updatedAt: string;
   byKey: Record<string, LineImageHit>;
+};
+
+type ProductImageHit = {
+  barcode: string;
+  sku: string;
+  title: string;
+  color: string;
+  image: string;
 };
 
 let memory: Map<string, LineImageHit> | null = null;
@@ -54,7 +64,50 @@ async function writeCache(map: Map<string, LineImageHit>) {
   );
 }
 
-function absorbHits(map: Map<string, LineImageHit>, hits: ReturnType<typeof trendyolProductImageHits>) {
+function firstImage(raw: TrendyolRawProduct): string {
+  const bag = raw.images ?? [];
+  for (const item of bag) {
+    const url = typeof item === "string" ? item : item.url ?? "";
+    const resolved = trendyolImageUrl(url);
+    if (resolved.startsWith("https://")) return resolved;
+  }
+  return "";
+}
+
+function colorFrom(raw: TrendyolRawProduct): string {
+  const attrs = raw.variants?.[0]?.attributes ?? [];
+  const hit = attrs.find((item) => /renk|color/i.test(item.attributeName ?? ""));
+  return hit?.attributeValue ?? "";
+}
+
+function trendyolProductImageHits(raw: TrendyolRawProduct): ProductImageHit[] {
+  const image = firstImage(raw);
+  const title = raw.title ?? "";
+  const color = colorFrom(raw);
+  const rows: ProductImageHit[] = [
+    {
+      barcode: raw.barcode ?? "",
+      sku: raw.stockCode ?? "",
+      title,
+      color,
+      image,
+    },
+  ];
+  for (const variant of raw.variants ?? []) {
+    rows.push({
+      barcode: variant.barcode ?? "",
+      sku: variant.stockCode ?? "",
+      title,
+      color:
+        variant.attributes?.find((item) => /renk|color/i.test(item.attributeName ?? ""))
+          ?.attributeValue ?? color,
+      image,
+    });
+  }
+  return rows;
+}
+
+function absorbHits(map: Map<string, LineImageHit>, hits: ProductImageHit[]) {
   for (const hit of hits) {
     if (!hit.image) continue;
     const record: LineImageHit = {
@@ -84,29 +137,15 @@ export async function loadTrendyolImageIndex(
   if (missing.length === 0) return map;
 
   let changed = false;
-  for (const barcode of missing.slice(0, 24)) {
+  for (let page = 0; page < 6; page += 1) {
     try {
-      const products = await fetchTrendyolProductsByBarcode(barcode);
-      absorbHits(map, products.flatMap(trendyolProductImageHits));
+      const batch = await fetchTrendyolApprovedProducts({ page, size: 50 });
+      absorbHits(map, batch.products.flatMap(trendyolProductImageHits));
       changed = true;
-      if (map.has(normalizeMatchKey(barcode))) continue;
+      if (missing.every((key) => map.has(normalizeMatchKey(key)))) break;
+      if (batch.products.length === 0) break;
     } catch {
       break;
-    }
-  }
-
-  const stillMissing = missing.filter((key) => !map.has(normalizeMatchKey(key)));
-  if (stillMissing.length > 0) {
-    for (let page = 0; page < 6; page += 1) {
-      try {
-        const batch = await fetchTrendyolApprovedProducts({ page, size: 50 });
-        absorbHits(map, batch.products.flatMap(trendyolProductImageHits));
-        changed = true;
-        if (stillMissing.every((key) => map.has(normalizeMatchKey(key)))) break;
-        if (batch.products.length === 0) break;
-      } catch {
-        break;
-      }
     }
   }
 
