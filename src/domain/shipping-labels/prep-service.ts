@@ -136,11 +136,11 @@ export async function loadPrepBoard(nowMs = Date.now()): Promise<PrepBoardSnapsh
         const key = `${item.barcode}|${item.sku}`;
         if (key === "|") continue;
         enrichOverlay.set(key, {
-          imageUrl: item.imageUrl,
-          shortName: item.shortName,
-          color: item.color,
-          imageSource: item.imageSource,
-          imageMiss: item.imageMiss,
+          imageUrl: item.imageUrl ?? "",
+          shortName: item.shortName ?? "",
+          color: item.color ?? "",
+          imageSource: item.imageSource ?? "",
+          imageMiss: item.imageMiss ?? "",
         });
       }
     }

@@ -110,6 +110,7 @@ function state(partial: Partial<WorkshopStockState> = {}): WorkshopStockState {
     ],
     packagingRecipes: [],
     finishedByVariant: {},
+    partStockByVariant: {},
     movements: [],
     productionRuns: [],
     packedPackages: [],

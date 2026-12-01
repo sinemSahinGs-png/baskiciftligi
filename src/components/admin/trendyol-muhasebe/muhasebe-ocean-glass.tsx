@@ -157,7 +157,8 @@ export function MuhasebeOceanGlass({
       setMainTabState(tab);
       const href =
         tab === "faturalar" ? `${pathname}?${FATURALAR_TAB_QUERY}` : pathname;
-      router.replace(href, { scroll: false });
+      // Querystring tab switch — not a typed App Router path.
+      router.replace(href as never, { scroll: false });
     },
     [pathname, router],
   );

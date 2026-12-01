@@ -190,7 +190,7 @@ export async function loadFaturalarSnapshot(
   ]);
   const queue = buildInvoiceQueue({ packages, records, filter, provider });
 
-  let rows = queue.rows.map((row) => ({
+  let rows: InvoiceQueueRow[] = queue.rows.map((row) => ({
     ...row,
     sourceLabel: row.sourceLabel ?? "Trendyol",
   }));
