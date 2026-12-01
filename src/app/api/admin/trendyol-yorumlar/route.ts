@@ -7,9 +7,11 @@ import {
   fetchTrendyolQuestions,
   type TrendyolQuestionStatus,
 } from "@/providers/trendyol/qna";
+import { fetchMerchantStarReviews } from "@/providers/trendyol/product-reviews";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 async function requireAdmin() {
   const viewer = await getAdminSessionViewer();
@@ -36,6 +38,25 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
+  const view = (url.searchParams.get("view") || "questions").toLowerCase();
+
+  if (view === "stars" || view === "reviews") {
+    try {
+      const snapshot = await fetchMerchantStarReviews({
+        productLimit: Number(url.searchParams.get("productLimit") ?? 28),
+      });
+      return NextResponse.json(snapshot);
+    } catch (error) {
+      return NextResponse.json(
+        {
+          error:
+            error instanceof Error ? error.message : "Yıldızlı yorumlar alınamadı.",
+        },
+        { status: 502 },
+      );
+    }
+  }
+
   const statusRaw = (url.searchParams.get("status") || "ALL").toUpperCase();
   const status = STATUSES.has(statusRaw as TrendyolQuestionStatus | "ALL")
     ? (statusRaw as TrendyolQuestionStatus | "ALL")
@@ -53,7 +74,7 @@ export async function GET(request: Request) {
       ...snapshot,
       fetchedAt: new Date().toISOString(),
       note:
-        "Müşteri soruları Trendyol QnA API’den anlık çekilir. Yıldızlı ürün değerlendirmeleri için satıcı API’si yok; panel gecikmesi Trendyol tarafında.",
+        "Müşteri soruları Trendyol QnA API’den anlık çekilir. Yıldızlı değerlendirmeler için üstteki “Yıldız yorumlar” sekmesine bak.",
     });
   } catch (error) {
     return NextResponse.json(

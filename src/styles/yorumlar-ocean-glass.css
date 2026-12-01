@@ -29,6 +29,29 @@
   height: 0.95rem;
 }
 
+.yorumlar-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.12rem;
+  color: rgb(148 163 184 / 0.55);
+}
+
+.yorumlar-stars svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.yorumlar-stars svg.is-on {
+  color: #f5b301;
+}
+
+.yorumlar-author {
+  margin: 0.15rem 0 0;
+  color: var(--og-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
 .yorumlar-head h1 {
   margin: 0;
   font-size: clamp(1.45rem, 2vw, 1.9rem);

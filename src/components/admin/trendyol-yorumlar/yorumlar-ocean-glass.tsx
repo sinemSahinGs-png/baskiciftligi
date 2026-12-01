@@ -2,14 +2,17 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MessageSquareText, RefreshCw, Send } from "lucide-react";
+import { MessageSquareText, RefreshCw, Send, Star } from "lucide-react";
 
 import { TrendyolOceanShell } from "@/components/admin/trendyol-ocean-shell";
 import { hardAdminError } from "@/lib/admin/hard-admin-error";
 import { cn } from "@/lib/utils";
+import type { TrendyolProductStarReview } from "@/domain/trendyol/product-review-types";
 import type { TrendyolQuestion } from "@/domain/trendyol/qna-types";
 
 import "@/styles/yorumlar-ocean-glass.css";
+
+type Mode = "questions" | "stars";
 
 type StatusFilter =
   | "ALL"
@@ -20,12 +23,21 @@ type StatusFilter =
   | "REJECTED"
   | "UNANSWERED";
 
-type Snapshot = {
+type QuestionsSnapshot = {
   content: TrendyolQuestion[];
   page: number;
   size: number;
   totalElements: number;
   totalPages: number;
+  fetchedAt?: string;
+  note?: string;
+  error?: string;
+};
+
+type StarsSnapshot = {
+  content: TrendyolProductStarReview[];
+  productCount: number;
+  scannedProducts: number;
   fetchedAt?: string;
   note?: string;
   error?: string;
@@ -68,16 +80,44 @@ function formatWhen(ms: number) {
   }).format(new Date(ms));
 }
 
+function formatDay(isoDate: string) {
+  const ms = Date.parse(isoDate);
+  if (!Number.isFinite(ms)) return isoDate || "—";
+  return new Intl.DateTimeFormat("tr-TR", {
+    timeZone: "Europe/Istanbul",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(ms));
+}
+
+function StarsRow({ rating }: { rating: number }) {
+  return (
+    <span className="yorumlar-stars" aria-label={`${rating} yıldız`}>
+      {Array.from({ length: 5 }, (_, index) => (
+        <Star
+          key={index}
+          aria-hidden
+          className={cn(index < rating && "is-on")}
+          fill={index < rating ? "currentColor" : "none"}
+        />
+      ))}
+    </span>
+  );
+}
+
 export function YorumlarOceanGlass() {
+  const [mode, setMode] = useState<Mode>("stars");
   const [filter, setFilter] = useState<StatusFilter>("WAITING_FOR_ANSWER");
-  const [data, setData] = useState<Snapshot | null>(null);
+  const [questions, setQuestions] = useState<QuestionsSnapshot | null>(null);
+  const [stars, setStars] = useState<StarsSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
   const [okNote, setOkNote] = useState<string | null>(null);
 
-  const load = useCallback(async (status: StatusFilter) => {
+  const loadQuestions = useCallback(async (status: StatusFilter) => {
     setLoading(true);
     setError(null);
     setOkNote(null);
@@ -86,11 +126,30 @@ export function YorumlarOceanGlass() {
         `/api/admin/trendyol-yorumlar?status=${encodeURIComponent(status)}&size=50`,
         { cache: "no-store" },
       );
-      const json = (await response.json()) as Snapshot;
+      const json = (await response.json()) as QuestionsSnapshot;
       if (!response.ok) throw new Error(json.error ?? "Sorular alınamadı.");
-      setData(json);
+      setQuestions(json);
     } catch (err) {
-      setData(null);
+      setQuestions(null);
+      setError(hardAdminError(err instanceof Error ? err.message : "Yüklenemedi."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadStars = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setOkNote(null);
+    try {
+      const response = await fetch(`/api/admin/trendyol-yorumlar?view=stars`, {
+        cache: "no-store",
+      });
+      const json = (await response.json()) as StarsSnapshot;
+      if (!response.ok) throw new Error(json.error ?? "Yorumlar alınamadı.");
+      setStars(json);
+    } catch (err) {
+      setStars(null);
       setError(hardAdminError(err instanceof Error ? err.message : "Yüklenemedi."));
     } finally {
       setLoading(false);
@@ -98,15 +157,17 @@ export function YorumlarOceanGlass() {
   }, []);
 
   useEffect(() => {
-    void load(filter);
-  }, [filter, load]);
+    if (mode === "stars") void loadStars();
+    else void loadQuestions(filter);
+  }, [mode, filter, loadStars, loadQuestions]);
 
   const waitingCount = useMemo(
     () =>
       filter === "WAITING_FOR_ANSWER"
-        ? data?.totalElements ?? 0
-        : (data?.content ?? []).filter((row) => row.status === "WAITING_FOR_ANSWER").length,
-    [data, filter],
+        ? questions?.totalElements ?? 0
+        : (questions?.content ?? []).filter((row) => row.status === "WAITING_FOR_ANSWER")
+            .length,
+    [questions, filter],
   );
 
   async function sendAnswer(question: TrendyolQuestion) {
@@ -128,7 +189,7 @@ export function YorumlarOceanGlass() {
         delete next[question.id];
         return next;
       });
-      await load(filter);
+      await loadQuestions(filter);
     } catch (err) {
       setError(hardAdminError(err instanceof Error ? err.message : "Cevap gönderilemedi."));
     } finally {
@@ -143,134 +204,231 @@ export function YorumlarOceanGlass() {
           <div>
             <p className="yorumlar-kicker">
               <MessageSquareText aria-hidden className="yorumlar-kicker-icon" />
-              Trendyol · anlık API
+              Trendyol · müşteri sayfası + QnA
             </p>
             <h1>Yorumlar / Sorular</h1>
             <p className="yorumlar-lead">
-              Müşteri soruları satıcı panelinden önce burada görünür. Yıldızlı ürün
-              değerlendirmeleri için Trendyol satıcı API’si yok; o gecikme panel tarafında.
+              Yıldızlı değerlendirmeler ürün sayfasından (müşterinin gördüğü JSON-LD)
+              çekilir. Sorular resmi QnA API’den gelir.
             </p>
           </div>
           <button
             type="button"
             className="yorumlar-refresh"
             disabled={loading}
-            onClick={() => void load(filter)}
+            onClick={() => {
+              if (mode === "stars") void loadStars();
+              else void loadQuestions(filter);
+            }}
           >
             <RefreshCw aria-hidden className={cn(loading && "is-spin")} />
             Yenile
           </button>
         </header>
 
-        <div className="yorumlar-tabs" role="tablist" aria-label="Soru filtresi">
-          {FILTERS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={filter === tab.id}
-              className={cn("yorumlar-tab", filter === tab.id && "is-active")}
-              onClick={() => setFilter(tab.id)}
-            >
-              {tab.label}
-              {tab.id === "WAITING_FOR_ANSWER" && waitingCount > 0 ? (
-                <span className="yorumlar-badge">{waitingCount}</span>
-              ) : null}
-            </button>
-          ))}
+        <div className="yorumlar-tabs" role="tablist" aria-label="Görünüm">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "stars"}
+            className={cn("yorumlar-tab", mode === "stars" && "is-active")}
+            onClick={() => setMode("stars")}
+          >
+            Yıldız yorumlar
+            {stars && stars.content.length > 0 ? (
+              <span className="yorumlar-badge">{stars.content.length}</span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "questions"}
+            className={cn("yorumlar-tab", mode === "questions" && "is-active")}
+            onClick={() => setMode("questions")}
+          >
+            Sorular
+            {waitingCount > 0 ? <span className="yorumlar-badge">{waitingCount}</span> : null}
+          </button>
         </div>
+
+        {mode === "questions" ? (
+          <div className="yorumlar-tabs" role="tablist" aria-label="Soru filtresi">
+            {FILTERS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={filter === tab.id}
+                className={cn("yorumlar-tab", filter === tab.id && "is-active")}
+                onClick={() => setFilter(tab.id)}
+              >
+                {tab.label}
+                {tab.id === "WAITING_FOR_ANSWER" && waitingCount > 0 ? (
+                  <span className="yorumlar-badge">{waitingCount}</span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         {error ? <p className="yorumlar-error">{error}</p> : null}
         {okNote ? <p className="yorumlar-ok">{okNote}</p> : null}
-        {data?.note ? <p className="yorumlar-note">{data.note}</p> : null}
-
-        {loading && !data ? <p className="yorumlar-muted">Yükleniyor…</p> : null}
-
-        {!loading && data && data.content.length === 0 ? (
-          <p className="yorumlar-muted">Bu filtrede soru yok.</p>
+        {mode === "stars" && stars?.note ? <p className="yorumlar-note">{stars.note}</p> : null}
+        {mode === "questions" && questions?.note ? (
+          <p className="yorumlar-note">{questions.note}</p>
         ) : null}
 
-        <ul className="yorumlar-list">
-          {(data?.content ?? []).map((row) => {
-            const canAnswer = row.status === "WAITING_FOR_ANSWER";
-            const draft = drafts[row.id] ?? "";
-            return (
-              <li key={row.id} className={cn("yorumlar-card", canAnswer && "is-waiting")}>
-                <div className="yorumlar-card-media">
-                  {row.imageUrl ? (
-                    <Image
-                      src={row.imageUrl}
-                      alt=""
-                      width={72}
-                      height={72}
-                      unoptimized
-                    />
-                  ) : (
-                    <span className="yorumlar-media-fallback" aria-hidden />
-                  )}
-                </div>
-                <div className="yorumlar-card-body">
-                  <div className="yorumlar-card-meta">
-                    <span className={cn("yorumlar-status", `is-${row.status.toLowerCase()}`)}>
-                      {statusLabel(row.status)}
-                    </span>
-                    <time dateTime={new Date(row.creationDate).toISOString()}>
-                      {formatWhen(row.creationDate)}
-                    </time>
-                  </div>
-                  <p className="yorumlar-product">{row.productName || row.productMainId || "Ürün"}</p>
-                  <p className="yorumlar-text">{row.text}</p>
-                  {row.answer?.text ? (
-                    <div className="yorumlar-answer">
-                      <strong>Cevabın</strong>
-                      <p>{row.answer.text}</p>
-                      {row.answeredDateMessage ? (
-                        <span className="yorumlar-muted">{row.answeredDateMessage}</span>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {canAnswer ? (
-                    <div className="yorumlar-reply">
-                      <textarea
-                        value={draft}
-                        rows={3}
-                        placeholder="Cevabını yaz (en az 10 karakter)…"
-                        onChange={(event) =>
-                          setDrafts((prev) => ({ ...prev, [row.id]: event.target.value }))
-                        }
-                      />
-                      <button
-                        type="button"
-                        disabled={busyId === row.id || draft.trim().length < 10}
-                        onClick={() => void sendAnswer(row)}
-                      >
-                        <Send aria-hidden />
-                        Cevapla
-                      </button>
-                    </div>
-                  ) : null}
-                  {row.webUrl ? (
-                    <a
-                      className="yorumlar-link"
-                      href={row.webUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Ürünü aç
-                    </a>
-                  ) : null}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-
-        {data ? (
-          <p className="yorumlar-foot">
-            {data.totalElements} kayıt · çekildi{" "}
-            {data.fetchedAt ? formatWhen(Date.parse(data.fetchedAt)) : "—"}
+        {loading && !(mode === "stars" ? stars : questions) ? (
+          <p className="yorumlar-muted">
+            {mode === "stars" ? "Ürün sayfalarından yorumlar okunuyor…" : "Yükleniyor…"}
           </p>
         ) : null}
+
+        {mode === "stars" ? (
+          <>
+            {!loading && stars && stars.content.length === 0 ? (
+              <p className="yorumlar-muted">
+                Taranan {stars.scannedProducts} üründe yıldızlı yorum bulunamadı.
+              </p>
+            ) : null}
+            <ul className="yorumlar-list">
+              {(stars?.content ?? []).map((row) => (
+                <li key={row.id} className="yorumlar-card">
+                  <div className="yorumlar-card-media">
+                    {row.imageUrl ? (
+                      <Image
+                        src={row.imageUrl}
+                        alt=""
+                        width={72}
+                        height={72}
+                        unoptimized
+                      />
+                    ) : (
+                      <span className="yorumlar-media-fallback" aria-hidden />
+                    )}
+                  </div>
+                  <div className="yorumlar-card-body">
+                    <div className="yorumlar-card-meta">
+                      <StarsRow rating={row.rating} />
+                      <time dateTime={row.datePublished}>{formatDay(row.datePublished)}</time>
+                    </div>
+                    <p className="yorumlar-product">{row.productName}</p>
+                    <p className="yorumlar-author">{row.authorName}</p>
+                    <p className="yorumlar-text">{row.body}</p>
+                    {row.productUrl ? (
+                      <a
+                        className="yorumlar-link"
+                        href={row.productUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Ürünü aç
+                      </a>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {stars ? (
+              <p className="yorumlar-foot">
+                {stars.content.length} yorum · {stars.productCount} ürün · tarandı{" "}
+                {stars.scannedProducts} · çekildi{" "}
+                {stars.fetchedAt ? formatWhen(Date.parse(stars.fetchedAt)) : "—"}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {!loading && questions && questions.content.length === 0 ? (
+              <p className="yorumlar-muted">Bu filtrede soru yok.</p>
+            ) : null}
+            <ul className="yorumlar-list">
+              {(questions?.content ?? []).map((row) => {
+                const canAnswer = row.status === "WAITING_FOR_ANSWER";
+                const draft = drafts[row.id] ?? "";
+                return (
+                  <li key={row.id} className={cn("yorumlar-card", canAnswer && "is-waiting")}>
+                    <div className="yorumlar-card-media">
+                      {row.imageUrl ? (
+                        <Image
+                          src={row.imageUrl}
+                          alt=""
+                          width={72}
+                          height={72}
+                          unoptimized
+                        />
+                      ) : (
+                        <span className="yorumlar-media-fallback" aria-hidden />
+                      )}
+                    </div>
+                    <div className="yorumlar-card-body">
+                      <div className="yorumlar-card-meta">
+                        <span className={cn("yorumlar-status", `is-${row.status.toLowerCase()}`)}>
+                          {statusLabel(row.status)}
+                        </span>
+                        <time dateTime={new Date(row.creationDate).toISOString()}>
+                          {formatWhen(row.creationDate)}
+                        </time>
+                      </div>
+                      <p className="yorumlar-product">
+                        {row.productName || row.productMainId || "Ürün"}
+                      </p>
+                      <p className="yorumlar-text">{row.text}</p>
+                      {row.answer?.text ? (
+                        <div className="yorumlar-answer">
+                          <strong>Cevabın</strong>
+                          <p>{row.answer.text}</p>
+                          {row.answeredDateMessage ? (
+                            <span className="yorumlar-muted">{row.answeredDateMessage}</span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      {canAnswer ? (
+                        <div className="yorumlar-reply">
+                          <textarea
+                            value={draft}
+                            rows={3}
+                            placeholder="Cevabını yaz (en az 10 karakter)…"
+                            onChange={(event) =>
+                              setDrafts((prev) => ({
+                                ...prev,
+                                [row.id]: event.target.value,
+                              }))
+                            }
+                          />
+                          <button
+                            type="button"
+                            disabled={busyId === row.id || draft.trim().length < 10}
+                            onClick={() => void sendAnswer(row)}
+                          >
+                            <Send aria-hidden />
+                            Cevapla
+                          </button>
+                        </div>
+                      ) : null}
+                      {row.webUrl ? (
+                        <a
+                          className="yorumlar-link"
+                          href={row.webUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Ürünü aç
+                        </a>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            {questions ? (
+              <p className="yorumlar-foot">
+                {questions.totalElements} kayıt · çekildi{" "}
+                {questions.fetchedAt ? formatWhen(Date.parse(questions.fetchedAt)) : "—"}
+              </p>
+            ) : null}
+          </>
+        )}
       </div>
     </TrendyolOceanShell>
   );
