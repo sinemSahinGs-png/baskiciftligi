@@ -62,6 +62,8 @@ export function tallyRemainder(counted: number, required: number): {
 export function aggregatePickingVariants(packages: PrepCard[]): VariantTallyRow[] {
   const rows = new Map<string, VariantTallyRow>();
   for (const pkg of packages) {
+    // Kargo hazır paketler paketleme ihtiyacına sayılmaz.
+    if (pkg.cargoReady) continue;
     for (const line of pkg.items) {
       const key = variantIdentity(line);
       const qty = Math.max(1, line.quantity || 1);

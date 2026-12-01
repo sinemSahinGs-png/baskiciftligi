@@ -21,6 +21,7 @@ export function nextHandoffBadges(
     return a.packageId.localeCompare(b.packageId, "en");
   });
   for (const pkg of ordered) {
+    if (pkg.cargoReady) continue;
     const due = pkg.lastDispatchAt ? Date.parse(pkg.lastDispatchAt) : NaN;
     const forHandoff = Number.isFinite(due) && due <= cutoff;
     for (const line of pkg.items) {

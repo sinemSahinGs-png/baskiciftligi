@@ -566,6 +566,7 @@ export function confirmProduction(
 export function demandFromPackages(packages: PrepCard[]): OpenDemandLine[] {
   const rows: OpenDemandLine[] = [];
   for (const pkg of packages) {
+    if (pkg.cargoReady) continue;
     for (const line of pkg.items) {
       rows.push({
         packageId: pkg.packageId,

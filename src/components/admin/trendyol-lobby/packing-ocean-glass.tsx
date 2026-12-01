@@ -235,7 +235,7 @@ export function PackingOceanGlass({
               </p>
             </header>
             <p className="ocean-glass-note">
-              Bugünkü sayım bu tarayıcıda saklanır. Toplamlar tüm kuyruk içindir.
+              Bugünkü sayım bu tarayıcıda saklanır. Hedef, kargo hazır olmayan açık paketlerdir.
             </p>
             {error ? <p className="ocean-glass-error">{error}</p> : null}
 

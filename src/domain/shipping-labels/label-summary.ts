@@ -13,13 +13,17 @@ const KNOWN_SHORT: Array<[RegExp, string]> = [
   [/\bkuzgun\b/i, "Kuzgun"],
   [/\bvazo\b/i, "Vazo"],
   [/\bköpek\b|\bkopek\b/i, "Köpek"],
+  [/\bçam\b|\ba[gğ]a[cç]/i, "Çam Ağacı"],
 ];
 
 const MAX_LABEL_CHARS = 22;
 
 export function deriveShortProductName(name: string, catalogShort?: string): string {
   const fromCatalog = catalogShort?.trim();
-  if (fromCatalog && fromCatalog.length <= 16) return fromCatalog;
+  // "4'lü" gibi sayısal kısaltmalar ürün adından daha kötü; pattern'e düş.
+  if (fromCatalog && fromCatalog.length <= 16 && !/^\d/.test(fromCatalog)) {
+    return fromCatalog;
+  }
   const raw = name.trim();
   if (!raw) return "";
   for (const [pattern, short] of KNOWN_SHORT) {

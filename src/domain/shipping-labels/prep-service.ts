@@ -119,13 +119,48 @@ export async function loadPrepBoard(nowMs = Date.now()): Promise<PrepBoardSnapsh
 
   const printById = new Map(state.packages.map((pkg) => [pkg.packageId, pkg.printStatus]));
   const cards: PrepCard[] = [];
-  const lineCache = new Map<string, PrepLine[]>();
+  /** Enrichment overlay only — never reuse full lines (quantity must stay per package). */
+  const enrichOverlay = new Map<
+    string,
+    Pick<PrepLine, "imageUrl" | "shortName" | "color" | "imageSource" | "imageMiss">
+  >();
   for (const pkg of incoming) {
     const prep = toPrepPackage(pkg);
-    const cacheKey = prep.items.map((item) => `${item.barcode}|${item.sku}|${item.imageUrl}`).join(";");
-    const cached = lineCache.get(cacheKey);
-    prep.items = (cached ?? (await enrichPackageLineImages(prep.items))) as PrepLine[];
-    if (!cached) lineCache.set(cacheKey, prep.items);
+    const missing = prep.items.filter((item) => {
+      const key = `${item.barcode}|${item.sku}`;
+      return key !== "|" && !enrichOverlay.has(key);
+    });
+    if (missing.length > 0) {
+      const enriched = await enrichPackageLineImages(missing);
+      for (const item of enriched) {
+        const key = `${item.barcode}|${item.sku}`;
+        if (key === "|") continue;
+        enrichOverlay.set(key, {
+          imageUrl: item.imageUrl,
+          shortName: item.shortName,
+          color: item.color,
+          imageSource: item.imageSource,
+          imageMiss: item.imageMiss,
+        });
+      }
+    }
+    prep.items = prep.items.map((item) => {
+      const key = `${item.barcode}|${item.sku}`;
+      const hit = key === "|" ? undefined : enrichOverlay.get(key);
+      if (!hit) return item;
+      return {
+        ...item,
+        imageUrl: item.imageUrl || hit.imageUrl,
+        shortName: hit.shortName || item.shortName,
+        color: item.color || hit.color,
+        imageSource: hit.imageSource || item.imageSource,
+        imageMiss: hit.imageUrl || item.imageUrl ? "" : hit.imageMiss || item.imageMiss,
+      };
+    });
+    // Lines without barcode/sku still get a direct enrich pass.
+    if (prep.items.some((item) => `${item.barcode}|${item.sku}` === "|")) {
+      prep.items = (await enrichPackageLineImages(prep.items)) as PrepLine[];
+    }
     const readyAt = state.cargoReadyByPackageId?.[pkg.packageId] ?? null;
     cards.push(
       decoratePrepCard(prep, {

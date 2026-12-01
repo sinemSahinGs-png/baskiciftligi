@@ -7,7 +7,11 @@ import {
   tallyRemainder,
   variantIdentity,
 } from "@/domain/shipping-labels/daily-variant-tally";
-import { decoratePrepCard, type PrepLine, type PrepPackage } from "@/domain/shipping-labels/prep";
+import {
+  decoratePrepCard,
+  type PrepLine,
+  type PrepPackage,
+} from "@/domain/shipping-labels/prep";
 
 function line(partial: Partial<PrepLine> & Pick<PrepLine, "name">): PrepLine {
   return {
@@ -106,5 +110,34 @@ describe("daily variant tally", () => {
         { a: 9, b: 1 },
       ),
     ).toEqual({ ready: 3, missing: 4 });
+  });
+
+  it("ignores cargo-ready packages in packing demand", () => {
+    const tree = line({ name: "Çam Ağacı", barcode: "VRG01", quantity: 1 });
+    const open = card("open", [tree]);
+    const readyPkg: PrepPackage = {
+      packageId: "ready",
+      orderNumber: "o-ready",
+      items: [line({ name: "Çam Ağacı", barcode: "VRG01", quantity: 1 })],
+      cargoTrackingNumber: "1",
+      cargoProviderName: "Trendyol Express",
+      trendyolStatus: "Picking",
+      orderDate: "2026-11-30T10:00:00.000Z",
+      lastDispatchAt: "2026-12-01T10:00:00.000Z",
+      origin: "demo",
+      buyerName: "",
+    };
+    const ready = decoratePrepCard(readyPkg, {
+      cargoReady: true,
+      cargoReadyAt: "2026-12-01T11:00:00.000Z",
+      printStatus: null,
+      nowMs: Date.parse("2026-11-30T12:00:00.000Z"),
+    });
+    const rows = aggregatePickingVariants([
+      open,
+      ready,
+      card("open2", [line({ name: "Çam Ağacı", barcode: "VRG01", quantity: 2 })]),
+    ]);
+    expect(rows.find((row) => row.key === "bc:vrg01")?.required).toBe(3);
   });
 });
