@@ -464,6 +464,53 @@ export function adjustFinished(
   };
 }
 
+/**
+ * Elde +1 → reçete varsa filament düşer (üretim).
+ * Elde −1 / sayım → yalnızca ürün adedi; filament dokunulmaz.
+ */
+export function adjustFinishedWithRecipe(
+  state: WorkshopStockState,
+  input: {
+    variantKey: string;
+    mode: "add" | "count" | "delta";
+    quantity: number;
+    note?: string;
+    runId?: string;
+    at?: string;
+  },
+): { state: WorkshopStockState; error: string | null } {
+  const key = input.variantKey.trim();
+  if (!key) return { state, error: "Varyant gerekli." };
+  const current = asFiniteInt(state.finishedByVariant[key]);
+  let next = current;
+  if (input.mode === "count") next = asFiniteInt(input.quantity);
+  else if (input.mode === "add") next = current + asFiniteInt(input.quantity);
+  else next = Math.max(0, current + Math.trunc(input.quantity));
+  next = Math.max(0, next);
+  const delta = next - current;
+  if (delta === 0) return { state, error: null };
+
+  if (delta > 0 && input.mode !== "count") {
+    const recipe = state.recipes.find((item) => item.variantKey === key);
+    if (recipeComplete(recipe) && recipeAllowsAutoDeduct(recipe)) {
+      return confirmProduction(state, {
+        runId: input.runId?.trim() || `stock-plus-${key}-${Date.now()}`,
+        variantKey: key,
+        quantity: delta,
+        at: input.at,
+      });
+    }
+  }
+
+  return adjustFinished(state, {
+    variantKey: key,
+    mode: input.mode === "count" ? "count" : "delta",
+    quantity: input.mode === "count" ? next : delta,
+    note: input.note,
+    at: input.at,
+  });
+}
+
 export function confirmProduction(
   state: WorkshopStockState,
   input: {

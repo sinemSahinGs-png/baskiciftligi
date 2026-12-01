@@ -72,6 +72,7 @@
 
 .ocean-glass.is-stock .stock-table {
   --stock-cols: minmax(14rem, 1.7fr) 6.2rem 4.4rem 5.4rem 4.4rem 8.2rem;
+  --stock-cols-simple: minmax(14rem, 1.7fr) 6.2rem 4.8rem 8.2rem;
   display: flex;
   min-height: 0;
   flex: 1;
@@ -89,6 +90,11 @@
   gap: 0.55rem;
   align-items: center;
   padding: 0.55rem 0.85rem;
+}
+
+.ocean-glass.is-stock .stock-table.is-simple .stock-cols,
+.ocean-glass.is-stock .stock-table.is-simple .stock-row {
+  grid-template-columns: var(--stock-cols-simple);
 }
 
 .ocean-glass.is-stock .stock-cols {
@@ -383,6 +389,7 @@
 
   .ocean-glass.is-stock .stock-table {
     --stock-cols: minmax(12rem, 1.5fr) 5.4rem 3.8rem 4.6rem 3.8rem 7.6rem;
+    --stock-cols-simple: minmax(12rem, 1.5fr) 5.4rem 4.2rem 7.6rem;
   }
 }
 

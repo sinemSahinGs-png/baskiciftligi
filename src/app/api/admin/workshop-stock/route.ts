@@ -15,7 +15,7 @@ import {
 import { applyOpeningFilamentCount } from "@/domain/workshop-stock/opening-filament";
 import { buildCatalogInventoryRows } from "@/domain/workshop-stock/inventory";
 import {
-  adjustFinished,
+  adjustFinishedWithRecipe,
   buildRailAlerts,
   buildShortageAlerts,
   buildVariantCoverage,
@@ -29,6 +29,7 @@ import {
   upsertProductRecipe,
   upsertSupply,
 } from "@/domain/workshop-stock/logic";
+import { ensureShopFilaments } from "@/domain/workshop-stock/shop-filaments";
 import {
   reconcileTodaysPrintedFilament,
   type PrintReconcileReport,
@@ -96,11 +97,16 @@ async function snapshot(
     recipeAlerts?: RecipeAlert[];
   },
 ) {
-  const [stockRaw, board, sales] = await Promise.all([
+  const [loadedStock, board, sales] = await Promise.all([
     loadWorkshopStock(),
     loadPrepBoard().catch(() => null),
     loadSalesWindow().catch(() => null),
   ]);
+  const shopped = ensureShopFilaments(loadedStock);
+  const stockRaw =
+    shopped === loadedStock
+      ? loadedStock
+      : await updateWorkshopStock(() => shopped);
   const packages = board?.packages ?? [];
   const ensured = await ensureRecipePack(stockRaw, packages);
   const stock = ensured.stock;
@@ -228,11 +234,12 @@ export async function POST(request: Request) {
         return result.state;
       }
       if (action === "finished") {
-        const result = adjustFinished(current, {
+        const result = adjustFinishedWithRecipe(current, {
           variantKey: String(body.variantKey ?? ""),
           mode: body.mode === "count" ? "count" : body.mode === "add" ? "add" : "delta",
           quantity: Number(body.quantity ?? 0),
           note: typeof body.note === "string" ? body.note : undefined,
+          runId: typeof body.runId === "string" ? body.runId : undefined,
         });
         if (result.error) throw new Error(result.error);
         return result.state;

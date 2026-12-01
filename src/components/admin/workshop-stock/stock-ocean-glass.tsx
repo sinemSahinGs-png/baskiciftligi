@@ -36,6 +36,7 @@ import {
   recipeComplete,
   suggestedPackLines,
 } from "@/domain/workshop-stock/logic";
+import { filamentDisplayName } from "@/domain/workshop-stock/shop-filaments";
 import type { PrintReconcileReport } from "@/domain/workshop-stock/today-print-reconcile";
 import type { PrepCard } from "@/domain/shipping-labels/prep";
 import type {
@@ -380,13 +381,11 @@ export function StockOceanGlass() {
                     </div>
                   ) : null}
 
-                  <div className="stock-table">
+                  <div className="stock-table is-simple">
                     <div className="stock-cols" aria-hidden>
                       <span>Ürün</span>
                       <span className="text-right">30 gün satış</span>
                       <span className="text-right">Elde</span>
-                      <span className="text-right">Ayrılan</span>
-                      <span className="text-right">Boşta</span>
                       <span className="text-right">İşlem</span>
                     </div>
                     <div>
@@ -412,9 +411,6 @@ export function StockOceanGlass() {
                                   <strong>{row.name}</strong>
                                 </button>
                                 {row.variantLabel ? <span>{row.variantLabel}</span> : null}
-                                {row.reserved > 0 ? (
-                                  <em className="stock-pill">{row.reserved} adet ayrıldı</em>
-                                ) : null}
                                 {row.recipeMissing ? <em>{row.recipeStatusLabel}</em> : null}
                                 {row.hasConflicts ? <em>Çakışma incelemesi bekliyor</em> : null}
                                 {row.productionNeeded ? (
@@ -426,8 +422,6 @@ export function StockOceanGlass() {
                               {row.sales30d == null ? "—" : row.sales30d}
                             </p>
                             <p className="stock-num">{row.physical}</p>
-                            <p className="stock-num">{row.reserved}</p>
-                            <p className="stock-num">{row.available}</p>
                             <div className="stock-ops">
                               <button
                                 type="button"
@@ -580,9 +574,7 @@ export function StockOceanGlass() {
                         />
                         <div className="stock-filament-meta">
                           <strong>
-                            {[item.brand, item.productLine, item.material, item.colorName]
-                              .filter(Boolean)
-                              .join(" · ")}
+                            {filamentDisplayName(item)}
                             {percent != null ? ` · %${percent}` : ""}
                           </strong>
                           <span>
@@ -597,17 +589,11 @@ export function StockOceanGlass() {
                               }}
                             />
                           </div>
-                          {forecast ? (
-                            <span>
-                              {forecast.basisLabel}
-                              {forecast.daysLeft != null
-                                ? ` · Tahmini ${forecast.daysLeft} gün`
-                                : ""}
-                              {forecast.pendingShortageGrams > 0
-                                ? ` · Bekleyen üretim ${formatGramsTr(forecast.pendingShortageGrams)} g`
-                                : ""}
-                            </span>
-                          ) : null}
+                          <span>
+                            {forecast?.daysLeft != null
+                              ? `Tahmini ${forecast.daysLeft} gün`
+                              : "Tahmini süre için satış/reçete gerekir"}
+                          </span>
                         </div>
                       </div>
                     );
@@ -1064,38 +1050,18 @@ function FilamentPanel({
 
       {(stock?.filaments ?? []).map((item) => {
         const forecast = forecasts.find((row) => row.filamentId === item.id);
-        const unitCost =
-          item.purchaseTotalTry != null && item.sealedSpools > 0
-            ? item.purchaseTotalTry / item.sealedSpools
-            : null;
         return (
           <article key={item.id} className="stock-rail-card">
-            <strong>
-              {[item.brand, item.productLine, item.material, item.colorName].filter(Boolean).join(" · ")}
-            </strong>
+            <strong>{filamentDisplayName(item)}</strong>
             <p className="stock-muted">
               Kapalı {item.sealedSpools} · Açık {formatGramsTr(item.openGrams)} g · Toplam{" "}
               {formatGramsTr(filamentAvailableGrams(item))} g
             </p>
-            {item.purchaseTotalTry != null ? (
-              <p className="stock-muted">
-                Alış {item.purchaseTotalTry.toFixed(2)} TL
-                {unitCost != null ? ` · ${unitCost.toFixed(2)} TL/makara` : ""}
-                {item.costPerGramTry != null
-                  ? ` · ${item.costPerGramTry.toFixed(6).replace(/0+$/, "").replace(/\.$/, "")} TL/g`
-                  : ""}
-              </p>
-            ) : null}
-            {(item.purchaseLots ?? []).length > 1 ? (
-              <ul className="mt-1 space-y-0.5">
-                {item.purchaseLots?.map((lot) => (
-                  <li key={lot.id} className="stock-muted">
-                    {lot.label}: {lot.sealedSpools} makara · {lot.totalTry.toFixed(2)} TL
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {forecast ? <p className="stock-muted">{forecast.basisLabel}</p> : null}
+            <p className="stock-muted">
+              {forecast?.daysLeft != null
+                ? `Tahmini ${forecast.daysLeft} gün`
+                : "Tahmini süre için satış/reçete gerekir"}
+            </p>
             <button
               type="button"
               className="stock-btn mt-2"
