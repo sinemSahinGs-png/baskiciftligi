@@ -261,7 +261,7 @@ export const WORKSHOP_RECIPE_PACK: RecipePackEntry[] = [
     mappingRequiresVerification: false,
     minutesPerUnit: 210,
     historicalSellingPriceTl: null,
-    historicalNotes: ["Siyah PLA. Gram operatör onayı bekliyor (eski kayıt 119 g)."],
+    historicalNotes: ["Siyah PLA. Gram operatör onayı bekliyor (eski kayıt 119 g) — Anne Figürü."],
     components: [
       c({
         id: "single",
@@ -282,14 +282,14 @@ export const WORKSHOP_RECIPE_PACK: RecipePackEntry[] = [
     mappingRequiresVerification: false,
     minutesPerUnit: null,
     historicalSellingPriceTl: null,
-    historicalNotes: ["Siyah PLA. Gram henüz girilmedi."],
+    historicalNotes: ["Siyah PLA 130 g / adet."],
     components: [
       c({
         id: "single",
         label: "Figür",
         role: "single",
         colorHint: "Siyah",
-        grams: null,
+        grams: 130,
         minutes: null,
       }),
     ],
@@ -303,14 +303,14 @@ export const WORKSHOP_RECIPE_PACK: RecipePackEntry[] = [
     mappingRequiresVerification: false,
     minutesPerUnit: null,
     historicalSellingPriceTl: null,
-    historicalNotes: ["Siyah PLA. Gram henüz girilmedi."],
+    historicalNotes: ["Siyah PLA 128 g / adet."],
     components: [
       c({
         id: "single",
         label: "Figür",
         role: "single",
         colorHint: "Siyah",
-        grams: null,
+        grams: 128,
         minutes: null,
       }),
     ],
