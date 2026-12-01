@@ -15,6 +15,7 @@ export const SHOP_PLA_FILAMENTS: ShopFilamentSeed[] = [
   { id: "octo-pla-fildisi", colorName: "Fildişi", colorHex: "#f3e6c8", imagePath: "/images/admin/filaments/fildisi.png" },
   { id: "octo-pla-kirmizi", colorName: "Kırmızı", colorHex: "#c62828", imagePath: "/images/admin/filaments/kirmizi.png" },
   { id: "octo-pla-haki", colorName: "Haki", colorHex: "#6b7a3a", imagePath: "/images/admin/filaments/haki.png" },
+  { id: "octo-pla-mavi", colorName: "Mavi", colorHex: "#1e88e5", imagePath: undefined },
   { id: "octo-pla-mavi-pembe", colorName: "Mavi Pembe Karışık", colorHex: "#7a6bb8", imagePath: "/images/admin/filaments/mavi-pembe.png" },
   { id: "octo-pla-mor-siyah", colorName: "Mor Siyah Karışık", colorHex: "#4a2a5a", imagePath: "/images/admin/filaments/mor-siyah.png" },
   { id: "octo-pla-acik-kahve", colorName: "Açık Kahve", colorHex: "#b08968", imagePath: "/images/admin/filaments/acik-kahve.png" },
@@ -34,7 +35,24 @@ export const SHOP_PLA_SEALED_COUNTS: Record<string, number> = {
   "octo-pla-haki": 2,
 };
 
+/** Ek sayım — kırmızı / geçiş / açık kahve / altın (v1’i ezmez). */
+export const SHOP_PLA_SEALED_COUNTS_EXTRA: Record<string, number> = {
+  "octo-pla-kirmizi": 3,
+  "octo-pla-mavi-pembe": 3,
+  "octo-pla-mor-siyah": 3,
+  "octo-pla-haki": 2,
+  "octo-pla-acik-kahve": 1,
+  "octo-pla-altin": 3,
+};
+
+/** Düz mavi makara (kurabiye düğmesi vb.). */
+export const SHOP_PLA_SEALED_COUNTS_MAVI: Record<string, number> = {
+  "octo-pla-mavi": 1,
+};
+
 export const SHOP_PLA_COUNT_IMPORT_ID = "shop-pla-sealed-2026-12-01";
+export const SHOP_PLA_COUNT_IMPORT_ID_EXTRA = "shop-pla-sealed-2026-12-01-extra";
+export const SHOP_PLA_COUNT_IMPORT_ID_MAVI = "shop-pla-sealed-2026-12-01-mavi";
 
 /** Normalize color for merge — keep "açık kahve" distinct from "kahve". */
 export function filamentColorKey(value: string) {
@@ -158,15 +176,40 @@ export function applyShopFilamentSealedCounts(
 
 /** Makara sayımını bir kez uygular; sonraki GET’lerde eldeki sayımı ezmez. */
 export function applyShopFilamentSealedCountsOnce(state: WorkshopStockState): WorkshopStockState {
-  const base = dedupeShopFilaments(state);
-  if ((base.appliedOpeningImports ?? []).includes(SHOP_PLA_COUNT_IMPORT_ID)) {
-    return dedupeShopFilaments(base);
+  let next = dedupeShopFilaments(state);
+  const applied = next.appliedOpeningImports ?? [];
+
+  if (!applied.includes(SHOP_PLA_COUNT_IMPORT_ID)) {
+    next = applyShopFilamentSealedCounts(next, SHOP_PLA_SEALED_COUNTS);
+    next = {
+      ...next,
+      appliedOpeningImports: [...(next.appliedOpeningImports ?? []), SHOP_PLA_COUNT_IMPORT_ID],
+    };
   }
-  const counted = applyShopFilamentSealedCounts(base);
-  return dedupeShopFilaments({
-    ...counted,
-    appliedOpeningImports: [...(counted.appliedOpeningImports ?? []), SHOP_PLA_COUNT_IMPORT_ID],
-  });
+
+  if (!(next.appliedOpeningImports ?? []).includes(SHOP_PLA_COUNT_IMPORT_ID_EXTRA)) {
+    next = applyShopFilamentSealedCounts(next, SHOP_PLA_SEALED_COUNTS_EXTRA);
+    next = {
+      ...next,
+      appliedOpeningImports: [
+        ...(next.appliedOpeningImports ?? []),
+        SHOP_PLA_COUNT_IMPORT_ID_EXTRA,
+      ],
+    };
+  }
+
+  if (!(next.appliedOpeningImports ?? []).includes(SHOP_PLA_COUNT_IMPORT_ID_MAVI)) {
+    next = applyShopFilamentSealedCounts(next, SHOP_PLA_SEALED_COUNTS_MAVI);
+    next = {
+      ...next,
+      appliedOpeningImports: [
+        ...(next.appliedOpeningImports ?? []),
+        SHOP_PLA_COUNT_IMPORT_ID_MAVI,
+      ],
+    };
+  }
+
+  return dedupeShopFilaments(next);
 }
 
 export function filamentDisplayName(item: Pick<Filament, "colorName" | "material">): string {

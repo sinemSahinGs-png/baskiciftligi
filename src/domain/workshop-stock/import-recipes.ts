@@ -54,10 +54,17 @@ export function findFilamentByColorHint(
   });
   const exact = ranked.find((item) => colorNorm(item.colorName) === want);
   if (exact) return exact;
-  return ranked.find(
-    (item) =>
-      colorNorm(item.colorName).includes(want) || want.includes(colorNorm(item.colorName)),
-  );
+  // Avoid "Mavi" → "Mavi Pembe Karışık" / "Kahve" → "Açık Kahve" false hits.
+  return ranked.find((item) => {
+    const have = colorNorm(item.colorName);
+    if (have === want) return true;
+    const haveTokens = have.split(/\s+/);
+    const wantTokens = want.split(/\s+/);
+    if (wantTokens.length === 1) {
+      return haveTokens.length === 1 && (have.includes(want) || want.includes(have));
+    }
+    return have.includes(want) || want.includes(have);
+  });
 }
 
 function catalogKeyBag(catalog: CatalogMatchHint[]) {

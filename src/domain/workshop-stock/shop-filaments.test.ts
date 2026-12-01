@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { emptyWorkshopStock } from "@/domain/workshop-stock/logic";
 import {
   SHOP_PLA_FILAMENTS,
+  SHOP_PLA_COUNT_IMPORT_ID_EXTRA,
   applyShopFilamentSealedCountsOnce,
   dedupeShopFilaments,
   ensureShopFilaments,
@@ -34,6 +35,10 @@ describe("shop filaments", () => {
     const first = applyShopFilamentSealedCountsOnce(emptyWorkshopStock());
     expect(first.filaments.find((item) => item.id === "octo-pla-siyah")?.sealedSpools).toBe(4);
     expect(first.filaments.find((item) => item.id === "octo-pla-mermer")?.sealedSpools).toBe(3);
+    expect(first.filaments.find((item) => item.id === "octo-pla-kirmizi")?.sealedSpools).toBe(3);
+    expect(first.filaments.find((item) => item.id === "octo-pla-altin")?.sealedSpools).toBe(3);
+    expect(first.filaments.find((item) => item.id === "octo-pla-mavi")?.sealedSpools).toBe(1);
+    expect(first.appliedOpeningImports).toContain(SHOP_PLA_COUNT_IMPORT_ID_EXTRA);
     const edited = {
       ...first,
       filaments: first.filaments.map((item) =>

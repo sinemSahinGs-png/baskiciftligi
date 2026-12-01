@@ -327,8 +327,15 @@ export async function POST(request: Request) {
           body.openingBaseline === "before_prints" || body.openingBaseline === "after_prints"
             ? body.openingBaseline
             : "unknown";
+        const dayKey =
+          typeof body.dayKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.dayKey)
+            ? body.dayKey
+            : undefined;
+        const dryRun = body.dryRun === true;
         const result = reconcileTodaysPrintedFilament(current, board?.packages ?? [], Date.now(), {
           openingBaseline: baseline,
+          dayKey,
+          dryRun,
         });
         printReconcile = result.report;
         return result.state;

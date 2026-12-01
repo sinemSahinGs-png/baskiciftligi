@@ -146,9 +146,16 @@ export function reconcileTodaysPrintedFilament(
   state: WorkshopStockState,
   packages: PrepCard[],
   nowMs = Date.now(),
-  options?: { openingBaseline?: OpeningBaseline; freezePackages?: PrepCard[] },
+  options?: {
+    openingBaseline?: OpeningBaseline;
+    freezePackages?: PrepCard[];
+    /** Override Istanbul day (YYYY-MM-DD). */
+    dayKey?: string;
+    /** Preview only — do not mutate stock. */
+    dryRun?: boolean;
+  },
 ): { state: WorkshopStockState; report: PrintReconcileReport } {
-  const dayKey = istanbulDateKey(nowMs);
+  const dayKey = options?.dayKey ?? istanbulDateKey(nowMs);
   const batchId = `printed-reconcile-${dayKey}`;
   const todays = filterPackagesForIstanbulDay(options?.freezePackages ?? packages, dayKey);
 
@@ -429,14 +436,18 @@ export function reconcileTodaysPrintedFilament(
     appliedOpeningImports.push(reflectedKey);
   }
 
+  const nextState = options?.dryRun
+    ? state
+    : {
+        ...state,
+        filaments,
+        movements: [...movements, ...state.movements],
+        productionRuns,
+        appliedOpeningImports,
+      };
+
   return {
-    state: {
-      ...state,
-      filaments,
-      movements: [...movements, ...state.movements],
-      productionRuns,
-      appliedOpeningImports,
-    },
+    state: nextState,
     report: {
       batchId,
       istanbulDate: dayKey,
