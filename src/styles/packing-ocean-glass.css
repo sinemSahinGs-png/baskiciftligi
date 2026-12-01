@@ -344,9 +344,9 @@
 }
 
 .ocean-glass-table {
-  --og-cols: minmax(16rem, 1.7fr) 9rem 5.2rem 10rem;
-  --og-edge: 0.75rem;
-  --og-card-x: 0.9rem;
+  --og-cols: minmax(18rem, 1.8fr) 9.5rem 5.5rem 11rem;
+  --og-edge: 0.8rem;
+  --og-card-x: 1rem;
   display: flex;
   min-height: 0;
   flex: 1 1 auto;
@@ -463,10 +463,10 @@
 
 .ocean-glass-row .lobby-thumb,
 .ocean-glass-thumb.lobby-thumb {
-  width: 5rem;
-  height: 5rem;
+  width: 6.75rem !important;
+  height: 6.75rem !important;
   flex-shrink: 0;
-  border-radius: 14px;
+  border-radius: 16px;
   border: 1px solid rgb(var(--og-accent-rgb) / 0.22);
   background: rgb(8 22 28 / 0.9);
 }
@@ -477,7 +477,7 @@
 
 .ocean-glass-copy strong {
   display: block;
-  font-size: 1.35rem;
+  font-size: 1.55rem;
   font-weight: 800;
   line-height: 1.28;
   color: var(--og-text);
@@ -488,7 +488,7 @@
 .ocean-glass-copy em {
   display: block;
   margin-top: 0.22rem;
-  font-size: 1.05rem;
+  font-size: 1.1rem;
   font-style: normal;
   font-weight: 650;
   line-height: 1.35;
@@ -532,7 +532,7 @@
 }
 
 .ocean-glass-meter strong {
-  font-size: 1.5rem;
+  font-size: 1.65rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
@@ -578,7 +578,7 @@
 
 .ocean-glass-remain {
   margin: 0;
-  font-size: 1.7rem;
+  font-size: 1.9rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--og-text);
@@ -711,32 +711,31 @@
   max-width: 28rem;
 }
 
-.ocean-pack-orders {
-  flex: 0 0 auto;
+.ocean-pack-rail {
   display: flex;
   flex-direction: column;
+  gap: 0.55rem;
   min-height: 0;
-  max-height: 16rem;
-  margin-top: 0.55rem;
-  padding-top: 0.55rem;
-  border-top: 1px solid rgb(var(--og-accent-rgb) / 0.2);
+  padding: 0.35rem 0.15rem 0.35rem 0.35rem;
+  border-left: 1px solid rgb(var(--og-accent-rgb) / 0.18);
 }
 
-.ocean-pack-orders h2 {
-  margin: 0 0 0.2rem;
+.ocean-pack-rail h2 {
+  margin: 0;
+  flex-shrink: 0;
   color: var(--og-text, #e8fbff);
-  font-size: 1.05rem;
-  font-weight: 780;
+  font-size: 1.15rem;
+  font-weight: 800;
 }
 
 .ocean-pack-order-list {
   display: grid;
-  gap: 0.5rem;
-  margin-top: 0.4rem;
+  gap: 0.55rem;
+  align-content: start;
   min-height: 0;
   flex: 1 1 auto;
   overflow: auto;
-  padding-right: 0.15rem;
+  padding-right: 0.2rem;
 }
 
 .ocean-pack-order {
@@ -745,12 +744,12 @@
   overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.65rem;
+  gap: 0.7rem;
   align-items: center;
-  padding: 0.75rem 0.9rem;
+  padding: 0.9rem 0.95rem;
   border-radius: 14px;
-  border: 1px solid rgb(255 182 77 / 0.2);
-  background: rgb(8 18 24 / 0.72);
+  border: 1px solid rgb(var(--og-accent-rgb) / 0.22);
+  background: rgb(var(--og-deep-rgb) / 0.82);
 }
 
 .ocean-pack-order > *:not(.ocean-pack-order-fill) {
@@ -762,18 +761,18 @@
   position: absolute;
   inset: 0 auto 0 0;
   width: var(--fill, 0%);
-  background: linear-gradient(90deg, rgb(61 255 197 / 0.3), rgb(61 255 197 / 0.12));
+  background: linear-gradient(90deg, rgb(61 255 197 / 0.22), rgb(61 255 197 / 0.08));
   transition: width 240ms ease;
   pointer-events: none;
 }
 
 .ocean-pack-order.is-ready {
-  border-color: rgb(61 255 197 / 0.5);
-  background: linear-gradient(180deg, rgb(10 55 42 / 0.86), rgb(8 36 30 / 0.9));
+  border-color: rgb(61 255 197 / 0.55);
+  background: linear-gradient(180deg, rgb(8 48 36 / 0.94), rgb(6 32 26 / 0.96));
 }
 
 .ocean-pack-order.is-partial:not(.is-ready) {
-  border-color: rgb(61 255 197 / 0.32);
+  border-color: rgb(61 255 197 / 0.35);
 }
 
 .ocean-pack-order.is-urgent:not(.is-ready) {
@@ -782,26 +781,29 @@
 
 .ocean-pack-order-copy {
   display: grid;
-  gap: 0.15rem;
+  gap: 0.2rem;
   min-width: 0;
 }
 
 .ocean-pack-order-copy strong {
-  color: var(--og-text, #e8fbff);
-  font-size: 1.05rem;
-  font-weight: 750;
+  color: #ffffff;
+  font-size: 1.12rem;
+  font-weight: 780;
+  line-height: 1.3;
   overflow-wrap: anywhere;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.75);
 }
 
 .ocean-pack-order-copy span,
 .ocean-pack-order-status {
-  color: var(--og-muted, #9fc4c8);
-  font-size: 0.92rem;
-  font-weight: 700;
+  color: #d7ebe6;
+  font-size: 1rem;
+  font-weight: 750;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.65);
 }
 
 .ocean-pack-order.is-ready .ocean-pack-order-status {
-  color: #7dffc8;
+  color: #9bffd4;
 }
 
 @keyframes ocean-travel-top {
@@ -984,8 +986,17 @@
   --og-kicker: #ffe6a8;
 }
 
+.ocean-glass.is-packing.ty-ocean-shell .ocean-glass-console.has-rail {
+  grid-template-columns: 13.2rem minmax(0, 1fr) minmax(20rem, 26rem);
+}
+
 .ocean-glass.is-packing .ocean-glass-main {
   overflow: hidden;
+}
+
+.ocean-glass.is-packing .ocean-glass-table {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .ocean-glass.is-packing .ocean-glass-note,
@@ -995,6 +1006,12 @@
 
 .ocean-glass.is-packing .ocean-glass-row {
   background: rgb(36 28 10 / 0.94);
+  min-height: 7.4rem;
+}
+
+.ocean-glass.is-packing .ocean-glass-product {
+  align-items: center;
+  gap: 1rem;
 }
 
 .ocean-glass.is-packing .ocean-glass-copy span,
@@ -1003,12 +1020,32 @@
 }
 
 .ocean-glass.is-packing .ocean-glass-step {
-  width: 3.1rem;
-  height: 3.1rem;
+  width: 3.35rem !important;
+  height: 3.35rem !important;
+  min-width: 3.35rem;
+  min-height: 3.35rem;
 }
 
 .ocean-glass.is-packing .ocean-glass-row.is-complete {
   background: linear-gradient(180deg, #127a58, var(--og-emerald));
+}
+
+.ocean-glass.is-packing .ocean-glass-preview {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .ocean-glass.is-packing.ty-ocean-shell .ocean-glass-console.has-rail {
+    grid-template-columns: 13.2rem minmax(0, 1fr);
+  }
+
+  .ocean-glass.is-packing .ocean-pack-rail {
+    grid-column: 1 / -1;
+    max-height: 14rem;
+    border-left: 0;
+    border-top: 1px solid rgb(var(--og-accent-rgb) / 0.2);
+    padding-left: 0;
+  }
 }
 
 /* Stok — green */

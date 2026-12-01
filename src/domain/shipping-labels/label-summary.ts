@@ -18,10 +18,19 @@ const KNOWN_SHORT: Array<[RegExp, string]> = [
 
 const MAX_LABEL_CHARS = 22;
 
+const COLORISH_SHORT =
+  /^(siyah|beyaz|kırmızı|kirmizi|mavi|yeşil|yesil|sarı|sari|gri|pembe|turuncu|mor|kahve|gold|silver|transparent|şeffaf|seffaf|fildişi|fildisi|mermer)$/i;
+
 export function deriveShortProductName(name: string, catalogShort?: string): string {
   const fromCatalog = catalogShort?.trim();
   // "4'lü" gibi sayısal kısaltmalar ürün adından daha kötü; pattern'e düş.
-  if (fromCatalog && fromCatalog.length <= 16 && !/^\d/.test(fromCatalog)) {
+  // Renk adı shortName olarak gelirse (Kırmızı vb.) ürün adını ezmesin.
+  if (
+    fromCatalog &&
+    fromCatalog.length <= 16 &&
+    !/^\d/.test(fromCatalog) &&
+    !COLORISH_SHORT.test(fromCatalog)
+  ) {
     return fromCatalog;
   }
   const raw = name.trim();

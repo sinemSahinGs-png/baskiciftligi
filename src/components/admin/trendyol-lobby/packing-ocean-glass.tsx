@@ -17,7 +17,6 @@ import {
   packingQueueTotals,
   tallyFillPercent,
   tallyRemainder,
-  variantIdentity,
   type VariantTallyRow,
 } from "@/domain/shipping-labels/daily-variant-tally";
 import { nextHandoffBadges } from "@/domain/shipping-labels/handoff-urgency";
@@ -48,14 +47,6 @@ function lineTitle(line: PrepLine) {
   return color && !name.toLocaleLowerCase("tr-TR").includes(color.toLocaleLowerCase("tr-TR"))
     ? `${name} · ${color}`
     : name;
-}
-
-function variantDetail(row: VariantTallyRow) {
-  const label = row.variantLabel.trim();
-  if (!label) return "";
-  const name = row.name.toLocaleLowerCase("tr-TR");
-  if (name.includes(label.toLocaleLowerCase("tr-TR"))) return "";
-  return label;
 }
 
 export function PackingOceanGlass(_props: {
@@ -192,10 +183,6 @@ export function PackingOceanGlass(_props: {
   const handoffBadges =
     nowMs != null ? nextHandoffBadges(board?.packages ?? [], counts, nowMs) : new Map();
 
-  const previewTitle = selectedVariant
-    ? `${selectedVariant.name}${selectedVariant.variantLabel ? ` · ${selectedVariant.variantLabel}` : ""}`
-    : "Ürün seçin";
-
   return (
     <div className="ocean-glass ty-ocean-shell is-packing">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -216,164 +203,145 @@ export function PackingOceanGlass(_props: {
             <span className="is-bottom" />
           </div>
 
-          <section className="ocean-glass-console" aria-label="Paketleme konsolu">
-          <aside className="ocean-glass-nav">
-            <TrendyolWorkspaceNav variant="hud" tone="yellow" compact />
-          </aside>
-
           <section
-            ref={panelRef}
-            className="ocean-glass-main"
-            tabIndex={0}
-            onKeyDown={onPanelKey}
-            aria-label="Paketleme sayım alanı"
+            className="ocean-glass-console has-rail"
+            aria-label="Paketleme konsolu"
           >
-            <header className="ocean-glass-head">
-              <h1>Paketleme</h1>
-              <p className="ocean-glass-summary">
-                <span className="is-ready">{packingTotals.ready} hazır</span>
-                {" · "}
-                <span className="is-missing">{packingTotals.missing} eksik</span>
-                {packingSurplus > 0 ? (
-                  <>
-                    {" · "}
-                    <span className="is-surplus">{packingSurplus} fazla</span>
-                  </>
-                ) : null}
-              </p>
-            </header>
-            {error ? <p className="ocean-glass-error">{error}</p> : null}
+            <aside className="ocean-glass-nav">
+              <TrendyolWorkspaceNav variant="hud" tone="yellow" compact />
+            </aside>
 
-            <div className="ocean-glass-table">
-              <div className="ocean-glass-cols" aria-hidden>
-                <span>Ürün</span>
-                <span>Hazır / Hedef</span>
-                <span>Kalan</span>
-                <span>İşlem</span>
+            <section
+              ref={panelRef}
+              className="ocean-glass-main"
+              tabIndex={0}
+              onKeyDown={onPanelKey}
+              aria-label="Paketleme sayım alanı"
+            >
+              <header className="ocean-glass-head">
+                <h1>Paketleme</h1>
+                <p className="ocean-glass-summary">
+                  <span className="is-ready">{packingTotals.ready} hazır</span>
+                  {" · "}
+                  <span className="is-missing">{packingTotals.missing} eksik</span>
+                  {packingSurplus > 0 ? (
+                    <>
+                      {" · "}
+                      <span className="is-surplus">{packingSurplus} fazla</span>
+                    </>
+                  ) : null}
+                </p>
+              </header>
+              {error ? <p className="ocean-glass-error">{error}</p> : null}
+
+              <div className="ocean-glass-table">
+                <div className="ocean-glass-cols" aria-hidden>
+                  <span>Ürün</span>
+                  <span>Hazır / Hedef</span>
+                  <span>Kalan</span>
+                  <span>İşlem</span>
+                </div>
+                <div className="ocean-glass-list">
+                  {variants.length === 0 ? (
+                    <p className="ocean-glass-note">Ürün yok</p>
+                  ) : (
+                    variants.map((row) => {
+                      const counted = counts[row.key] ?? 0;
+                      const { remaining, surplus, complete } = tallyRemainder(
+                        counted,
+                        row.required,
+                      );
+                      const fill = tallyFillPercent(counted, row.required);
+                      const active = row.key === selectedVariant?.key;
+                      const handoff = handoffBadges.get(row.key);
+                      const showHandoff = Boolean(handoff && remaining > 0);
+                      const title = lineTitle(row.sample);
+                      return (
+                        <article
+                          key={row.key}
+                          data-ocean-row={row.key}
+                          className={cn(
+                            "ocean-glass-row",
+                            active && "is-selected",
+                            complete && "is-complete",
+                            completeSweep === row.key && "is-sweep",
+                          )}
+                          onClick={() => {
+                            setVariantKey(row.key);
+                            panelRef.current?.focus();
+                          }}
+                        >
+                          <div className="ocean-glass-product">
+                            <SafeThumb src={row.imageUrl} className="ocean-glass-thumb" />
+                            <div className="ocean-glass-copy">
+                              <strong>{title}</strong>
+                              {surplus > 0 ? <em>{surplus} fazla</em> : null}
+                              {showHandoff ? (
+                                <p className="ocean-glass-badge">
+                                  <AlertTriangle className="size-3.5" aria-hidden />
+                                  Sonraki kargoya
+                                  {handoff && handoff.missing > 0
+                                    ? ` · ${handoff.missing} eksik`
+                                    : ""}
+                                </p>
+                              ) : null}
+                            </div>
+                          </div>
+
+                          <div className="ocean-glass-meter">
+                            <div className="ocean-glass-meter-row">
+                              <strong>
+                                {counted} / {row.required}
+                              </strong>
+                              {plusVariant === row.key ? (
+                                <span className="ocean-glass-plus">+1</span>
+                              ) : null}
+                            </div>
+                            <div className="ocean-glass-bar" aria-hidden>
+                              <span style={{ width: `${fill}%` }} />
+                            </div>
+                          </div>
+
+                          <p className="ocean-glass-remain">{remaining}</p>
+
+                          <div className="ocean-glass-ops">
+                            <button
+                              type="button"
+                              className="ocean-glass-step"
+                              aria-label={`${title} azalt`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                changeCount(row, -1);
+                              }}
+                            >
+                              <Minus className="size-5" strokeWidth={2.6} />
+                            </button>
+                            <button
+                              type="button"
+                              className="ocean-glass-step"
+                              aria-label={`${title} artır`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                changeCount(row, 1);
+                              }}
+                            >
+                              <Plus className="size-5" strokeWidth={2.6} />
+                            </button>
+                            {complete ? (
+                              <span className="ocean-glass-check" aria-hidden>
+                                <Check className="size-5" strokeWidth={2.8} />
+                              </span>
+                            ) : null}
+                          </div>
+                        </article>
+                      );
+                    })
+                  )}
+                </div>
               </div>
-              <div className="ocean-glass-list">
-                {variants.length === 0 ? (
-                  <p className="ocean-glass-note">Ürün yok</p>
-                ) : (
-                  variants.map((row) => {
-                    const counted = counts[row.key] ?? 0;
-                    const { remaining, surplus, complete } = tallyRemainder(
-                      counted,
-                      row.required,
-                    );
-                    const fill = tallyFillPercent(counted, row.required);
-                    const active = row.key === selectedVariant?.key;
-                    const handoff = handoffBadges.get(row.key);
-                    const showHandoff = Boolean(handoff && remaining > 0);
-                    const detail = variantDetail(row);
-                    const mixedWith = [
-                      ...new Set(
-                        (board?.packages ?? [])
-                          .filter(
-                            (pkg) =>
-                              row.packageIds.includes(pkg.packageId) && pkg.items.length > 1,
-                          )
-                          .flatMap((pkg) =>
-                            pkg.items
-                              .filter((item) => variantIdentity(item) !== row.key)
-                              .map((item) => lineTitle(item)),
-                          ),
-                      ),
-                    ];
-                    return (
-                      <article
-                        key={row.key}
-                        data-ocean-row={row.key}
-                        className={cn(
-                          "ocean-glass-row",
-                          active && "is-selected",
-                          complete && "is-complete",
-                          completeSweep === row.key && "is-sweep",
-                        )}
-                        onClick={() => {
-                          setVariantKey(row.key);
-                          panelRef.current?.focus();
-                        }}
-                      >
-                        <div className="ocean-glass-product">
-                          <SafeThumb src={row.imageUrl} className="ocean-glass-thumb" />
-                          <div className="ocean-glass-copy">
-                            <strong>{row.name}</strong>
-                            {detail ? <span>{detail}</span> : null}
-                            {surplus > 0 ? <em>{surplus} fazla</em> : null}
-                            {mixedWith.length > 0 ? (
-                              <details
-                                onClick={(event) => event.stopPropagation()}
-                              >
-                                <summary>Aynı sipariş</summary>
-                                <em>{mixedWith.join(" · ")}</em>
-                              </details>
-                            ) : null}
-                            {showHandoff ? (
-                              <p className="ocean-glass-badge">
-                                <AlertTriangle className="size-3.5" aria-hidden />
-                                Sonraki kargoya
-                                {handoff && handoff.missing > 0
-                                  ? ` · ${handoff.missing} eksik`
-                                  : ""}
-                              </p>
-                            ) : null}
-                          </div>
-                        </div>
+            </section>
 
-                        <div className="ocean-glass-meter">
-                          <div className="ocean-glass-meter-row">
-                            <strong>
-                              {counted} / {row.required}
-                            </strong>
-                            {plusVariant === row.key ? (
-                              <span className="ocean-glass-plus">+1</span>
-                            ) : null}
-                          </div>
-                          <div className="ocean-glass-bar" aria-hidden>
-                            <span style={{ width: `${fill}%` }} />
-                          </div>
-                        </div>
-
-                        <p className="ocean-glass-remain">{remaining}</p>
-
-                        <div className="ocean-glass-ops">
-                          <button
-                            type="button"
-                            className="ocean-glass-step"
-                            aria-label={`${row.name} azalt`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              changeCount(row, -1);
-                            }}
-                          >
-                            <Minus className="size-4" strokeWidth={2.6} />
-                          </button>
-                          <button
-                            type="button"
-                            className="ocean-glass-step"
-                            aria-label={`${row.name} artır`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              changeCount(row, 1);
-                            }}
-                          >
-                            <Plus className="size-4" strokeWidth={2.6} />
-                          </button>
-                          {complete ? (
-                            <span className="ocean-glass-check" aria-hidden>
-                              <Check className="size-4" strokeWidth={2.8} />
-                            </span>
-                          ) : null}
-                        </div>
-                      </article>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-
-            <section className="ocean-pack-orders" aria-label="Sipariş hazırlığı">
+            <aside className="ocean-glass-rail ocean-pack-rail" aria-label="Sipariş hazırlığı">
               <h2>Sipariş hazırlığı</h2>
               <div className="ocean-pack-order-list">
                 {readyPackages.length === 0 ? (
@@ -384,7 +352,11 @@ export function PackingOceanGlass(_props: {
                     const fillPct = Math.round((packReady?.fillRatio ?? 0) * 100);
                     const countReady = packReady?.status === "ready";
                     const partial = packReady?.status === "partial";
-                    const title = pkg.items.map((item) => lineTitle(item)).join(" · ");
+                    const titles = pkg.items.map((item) => lineTitle(item));
+                    const title =
+                      titles.length <= 2
+                        ? titles.join(" · ")
+                        : `${titles[0]} +${titles.length - 1}`;
                     const due =
                       pkg.lastDispatchAt && nowMs != null
                         ? remainingLabel(Date.parse(pkg.lastDispatchAt) - nowMs)
@@ -413,35 +385,21 @@ export function PackingOceanGlass(_props: {
                           ) : null}
                         </div>
                         <p className="ocean-pack-order-status">
-                          {pkg.cargoReady || countReady ? (
-                            <>
-                              <Check className="mr-1 inline size-3.5" aria-hidden />
-                              Hazır
-                            </>
-                          ) : partial ? (
-                            <>Kısmen · %{fillPct}</>
-                          ) : (
-                            <>Bekliyor</>
-                          )}
+                          {pkg.cargoReady || countReady
+                            ? "Hazır"
+                            : partial
+                              ? `%${fillPct}`
+                              : "Bekliyor"}
                         </p>
                       </article>
                     );
                   })
                 )}
               </div>
-            </section>
-          </section>
-
-          <aside className="ocean-glass-preview" aria-label="Seçili ürün">
-            <div className="ocean-glass-preview-frame">
-              <SafeThumb src={selectedVariant?.imageUrl} />
-            </div>
-            <p>{previewTitle}</p>
-          </aside>
+            </aside>
           </section>
         </div>
       </div>
-
     </div>
   );
 }
