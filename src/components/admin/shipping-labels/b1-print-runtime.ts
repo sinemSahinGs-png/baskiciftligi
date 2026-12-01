@@ -179,14 +179,28 @@ export async function drainB1Queue() {
       op: {
         packageId: current.op.packageId,
         phase: "waiting",
-        detail: "B1 bağlı değil. B1’i bağla — yeni siparişler bağlanınca basılır.",
+        detail: "B1 uyku/kopuk — yeniden bağlanılıyor…",
       },
     });
-    return;
+    const name = await b1Printer.ensureConnected({ attempts: 6, gapMs: 500 });
+    if (!name || !b1Printer.isConnected()) {
+      emit({
+        op: {
+          packageId: current.op.packageId,
+          phase: "waiting",
+          detail: "B1 bağlı değil. Kablo/Bluetooth hazır olunca sipariş basılır.",
+        },
+      });
+      return;
+    }
   }
   drainBusy = true;
   try {
-    while (b1Printer.isConnected()) {
+    while (true) {
+      if (!b1Printer.isConnected()) {
+        const name = await b1Printer.ensureConnected({ attempts: 4, gapMs: 400 });
+        if (!name || !b1Printer.isConnected()) break;
+      }
       const json = await postJob({ action: "claim", tabId: tabId() });
       if (json.stale) {
         emit({
@@ -255,20 +269,43 @@ async function pollLabels() {
     if (json.state) emit({ state: json.state });
     const jobs = json.state?.jobs ?? [];
     const pending = jobs.some((job) => job.mode === "manual" || (job.mode === "auto" && autoOn()));
-    if (pending && b1Printer.isConnected() && !json.state?.queuePaused) {
-      void drainB1Queue();
+    const hasClientAuto =
+      autoOn() &&
+      (json.state?.packages ?? []).some((item) =>
+        shouldAutoPrintPackage({
+          orderNumber: item.orderNumber,
+          packageId: item.packageId,
+          tracking: item.cargoTrackingNumber,
+          trendyolStatus: item.trendyolStatus,
+        }),
+      );
+    if ((pending || hasClientAuto) && !json.state?.queuePaused) {
+      if (!b1Printer.isConnected()) {
+        await b1Printer.ensureConnected({ attempts: 5, gapMs: 450 });
+      }
+      if (b1Printer.isConnected()) {
+        void drainB1Queue();
+        void drainClientAutos();
+      }
     }
-    void drainClientAutos();
   } catch {
     /* panel açık kalır; bir sonraki turda dener */
   }
 }
 
 async function drainClientAutos() {
-  if (drainBusy || !autoOn() || !b1Printer.isConnected()) return;
+  if (drainBusy || !autoOn()) return;
+  if (!b1Printer.isConnected()) {
+    const name = await b1Printer.ensureConnected({ attempts: 5, gapMs: 450 });
+    if (!name || !b1Printer.isConnected()) return;
+  }
   drainBusy = true;
   try {
-    while (autoOn() && b1Printer.isConnected()) {
+    while (autoOn()) {
+      if (!b1Printer.isConnected()) {
+        const name = await b1Printer.ensureConnected({ attempts: 4, gapMs: 400 });
+        if (!name || !b1Printer.isConnected()) return;
+      }
       const pkg = (current.state?.packages ?? []).find((item) =>
         shouldAutoPrintPackage({
           orderNumber: item.orderNumber,
@@ -302,9 +339,15 @@ async function drainClientAutos() {
 
 export function syncB1RuntimeState(state: ShippingLabelState) {
   emit({ state });
-  if (autoOn() && current.connected) {
-    void drainB1Queue();
-    void drainClientAutos();
+  if (autoOn()) {
+    void (async () => {
+      if (!b1Printer.isConnected()) {
+        await b1Printer.ensureConnected({ attempts: 5, gapMs: 450 });
+      }
+      if (!b1Printer.isConnected()) return;
+      void drainB1Queue();
+      void drainClientAutos();
+    })();
   }
 }
 
@@ -320,18 +363,18 @@ export function ensureB1PrintRuntime() {
     }
   });
   void b1Printer.tryResume().then(() => {
-    if (autoOn() && b1Printer.isConnected()) {
+    if (autoOn()) {
       void drainB1Queue();
       void drainClientAutos();
     }
   });
   void pollLabels();
-  pollTimer = window.setInterval(() => void pollLabels(), 6_000);
+  pollTimer = window.setInterval(() => void pollLabels(), 5_000);
   drainTimer = window.setInterval(() => {
-    if (!autoOn() || !current.connected) return;
+    if (!autoOn()) return;
     void drainB1Queue();
     void drainClientAutos();
-  }, 4_000);
+  }, 3_500);
   void pollTimer;
   void drainTimer;
 }

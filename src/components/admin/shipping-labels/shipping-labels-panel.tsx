@@ -340,9 +340,18 @@ export function ShippingLabelsPanel() {
         setOp((prev) => ({
           packageId: prev.packageId,
           phase: "waiting",
-          detail: "Yazıcı bağlantısı bekleniyor",
+          detail: "B1 uyku/kopuk — yeniden bağlanılıyor…",
         }));
-        return;
+        const name = await b1Printer.ensureConnected({ attempts: 6, gapMs: 500 });
+        printerOnRef.current = Boolean(name && b1Printer.isConnected());
+        if (!printerOnRef.current) {
+          setOp((prev) => ({
+            packageId: prev.packageId,
+            phase: "waiting",
+            detail: "Yazıcı bağlantısı bekleniyor",
+          }));
+          return;
+        }
       }
       if (pausedRef.current) {
         setOp((prev) => ({
@@ -360,7 +369,12 @@ export function ShippingLabelsPanel() {
         }));
         return;
       }
-      while (printerOnRef.current) {
+      while (true) {
+        if (!printerOnRef.current || !b1Printer.isConnected()) {
+          const name = await b1Printer.ensureConnected({ attempts: 4, gapMs: 400 });
+          printerOnRef.current = Boolean(name && b1Printer.isConnected());
+          if (!printerOnRef.current) break;
+        }
         const json = await postJob({ action: "claim", tabId: tabId() });
         if (json.stale) {
           setOp((prev) => ({
@@ -393,7 +407,7 @@ export function ShippingLabelsPanel() {
           setOp({
             packageId: job.packageId,
             phase: "waiting",
-            detail: result.error ?? "B1 bağlı değil. B1’i bağla.",
+            detail: result.error ?? "B1 bağlı değil — yeniden denenecek.",
           });
           break;
         }
@@ -425,7 +439,6 @@ export function ShippingLabelsPanel() {
     if (!snapshot?.state.settings.autoPrintEnabled) return;
     if (snapshot.state.queuePaused) return;
     if (op.phase === "needs_check") return;
-    if (!printerConnected) return;
     void drainQueue();
   }, [
     snapshot?.state.settings.autoPrintEnabled,

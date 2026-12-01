@@ -55,9 +55,11 @@ class B1DirectPrinter {
   private printing = false;
   private watchStarted = false;
   private watchBusy = false;
+  private ensureBusy = false;
   private keepAliveWanted = false;
   private reconnectTimer = 0;
   private watchTimer = 0;
+  private wakeLock: WakeLockSentinel | null = null;
   lastPayload: B1PrintPayload | null = null;
 
   subscribe(listener: StatusListener) {
@@ -92,6 +94,24 @@ class B1DirectPrinter {
     } catch {
       /* ignore */
     }
+    void this.requestWakeLock();
+  }
+
+  private async requestWakeLock() {
+    if (typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
+    if (document.visibilityState !== "visible") return;
+    try {
+      if (this.wakeLock && !this.wakeLock.released) return;
+      this.wakeLock = await navigator.wakeLock.request("screen");
+      this.wakeLock.addEventListener("release", () => {
+        this.wakeLock = null;
+        if (this.wantsKeepAlive()) {
+          window.setTimeout(() => void this.requestWakeLock(), 800);
+        }
+      });
+    } catch {
+      /* tarayıcı / güç politikası reddedebilir */
+    }
   }
 
   private wantsKeepAlive() {
@@ -122,7 +142,7 @@ class B1DirectPrinter {
     if (typeof window === "undefined" || !this.wantsKeepAlive() || this.printing) return;
     window.clearTimeout(this.reconnectTimer);
     this.reconnectTimer = window.setTimeout(() => {
-      void this.maintainLink();
+      void this.ensureConnected({ attempts: 4, gapMs: 600 });
     }, delayMs);
   }
 
@@ -130,8 +150,44 @@ class B1DirectPrinter {
     this.name = null;
     this.link = null;
     this.notify();
-    this.scheduleReconnect(500);
+    this.scheduleReconnect(350);
   };
+
+  /** Sessiz USB/BT yeniden bağlan — sipariş basmadan önce ve uyku sonrası. */
+  async ensureConnected(opts?: { attempts?: number; gapMs?: number }) {
+    if (this.isConnected()) {
+      if (this.client) this.hardenClient(this.client);
+      void this.requestWakeLock();
+      return this.name;
+    }
+    if (this.ensureBusy) {
+      const deadline = Date.now() + 12_000;
+      while (this.ensureBusy && Date.now() < deadline) {
+        await new Promise((r) => window.setTimeout(r, 200));
+        if (this.isConnected()) return this.name;
+      }
+      return this.isConnected() ? this.name : null;
+    }
+    this.ensureBusy = true;
+    const attempts = Math.max(1, opts?.attempts ?? 5);
+    const gapMs = Math.max(200, opts?.gapMs ?? 700);
+    try {
+      for (let i = 0; i < attempts; i++) {
+        if (this.printing) break;
+        const name = await this.maintainLink();
+        if (name && this.isConnected()) {
+          void this.requestWakeLock();
+          return name;
+        }
+        if (i < attempts - 1) {
+          await new Promise((r) => window.setTimeout(r, gapMs * (i + 1)));
+        }
+      }
+      return this.isConnected() ? this.name : null;
+    } finally {
+      this.ensureBusy = false;
+    }
+  }
 
   isPrinting() {
     return this.printing;
@@ -281,45 +337,58 @@ class B1DirectPrinter {
     window.addEventListener("focus", this.onWindowFocus);
     window.addEventListener("pageshow", this.onPageShow);
     this.watchTimer = window.setInterval(() => {
-      void this.maintainLink();
-    }, 2_500);
+      if (this.printing) return;
+      if (this.isConnected()) {
+        if (this.client) this.hardenClient(this.client);
+        return;
+      }
+      if (this.wantsKeepAlive()) void this.ensureConnected({ attempts: 2, gapMs: 400 });
+      else void this.maintainLink();
+    }, 1_800);
     void this.watchTimer;
-    void this.maintainLink();
+    void this.ensureConnected({ attempts: 3, gapMs: 500 });
+    void this.requestWakeLock();
   }
 
   private onSerialConnect = () => {
-    void this.maintainLink();
+    void this.ensureConnected({ attempts: 3, gapMs: 300 });
   };
 
   private onSerialDisconnect = () => {
-    this.scheduleReconnect(300);
+    this.scheduleReconnect(250);
   };
 
   private onVisibility = () => {
-    if (document.visibilityState === "visible") this.scheduleReconnect(200);
+    if (document.visibilityState === "visible") {
+      void this.requestWakeLock();
+      this.scheduleReconnect(150);
+    }
   };
 
   private onWindowFocus = () => {
-    this.scheduleReconnect(200);
+    this.scheduleReconnect(150);
   };
 
   private onPageShow = () => {
-    this.scheduleReconnect(200);
+    this.scheduleReconnect(150);
   };
 
   async tryResume() {
     this.startLinkWatch();
-    return this.maintainLink();
+    return this.ensureConnected({ attempts: 4, gapMs: 500 });
   }
 
   async printTracking(tracking: string, productLine = ""): Promise<B1PrintOutcome> {
+    if (!this.isConnected()) {
+      await this.ensureConnected({ attempts: 6, gapMs: 500 });
+    }
     const client = this.client;
     if (!client?.isConnected()) {
       return {
         ok: false,
         confirmed: false,
         waitPrinter: true,
-        error: "B1 bağlı değil. B1’i bağla.",
+        error: "B1 bağlı değil — otomatik yeniden bağlanılamadı. Kablo/Bluetooth’u kontrol et.",
       };
     }
     if (this.printing) {
