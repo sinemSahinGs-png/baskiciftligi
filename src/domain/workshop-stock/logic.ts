@@ -83,6 +83,7 @@ function hydrateFilament(raw: unknown): Filament | null {
     spoolSku: String(row.spoolSku ?? ""),
     brand: typeof row.brand === "string" ? row.brand : undefined,
     productLine: typeof row.productLine === "string" ? row.productLine : undefined,
+    imagePath: typeof row.imagePath === "string" ? row.imagePath : undefined,
     grams: 0,
     sealedSpools,
     gramsPerSealedSpool,

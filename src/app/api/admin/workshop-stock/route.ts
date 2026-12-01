@@ -29,7 +29,8 @@ import {
   upsertProductRecipe,
   upsertSupply,
 } from "@/domain/workshop-stock/logic";
-import { ensureShopFilaments } from "@/domain/workshop-stock/shop-filaments";
+import { applyShopFilamentSealedCountsOnce } from "@/domain/workshop-stock/shop-filaments";
+import { syncOperatorFilRecipes } from "@/domain/workshop-stock/sync-fil-recipes";
 import {
   reconcileTodaysPrintedFilament,
   type PrintReconcileReport,
@@ -102,12 +103,19 @@ async function snapshot(
     loadPrepBoard().catch(() => null),
     loadSalesWindow().catch(() => null),
   ]);
-  const shopped = ensureShopFilaments(loadedStock);
-  const stockRaw =
-    shopped === loadedStock
-      ? loadedStock
-      : await updateWorkshopStock(() => shopped);
   const packages = board?.packages ?? [];
+  const earlyCatalog = await loadStockCatalogVariants(packages);
+  const knownKeys = earlyCatalog.map((row) => row.variantKey);
+  const shopped = syncOperatorFilRecipes(
+    applyShopFilamentSealedCountsOnce(loadedStock),
+    knownKeys,
+  );
+  const stockChanged =
+    JSON.stringify(shopped.filaments) !== JSON.stringify(loadedStock.filaments) ||
+    JSON.stringify(shopped.recipes) !== JSON.stringify(loadedStock.recipes) ||
+    JSON.stringify(shopped.appliedOpeningImports) !==
+      JSON.stringify(loadedStock.appliedOpeningImports);
+  const stockRaw = stockChanged ? await updateWorkshopStock(() => shopped) : loadedStock;
   const ensured = await ensureRecipePack(stockRaw, packages);
   const stock = ensured.stock;
   const catalog = ensured.catalog;

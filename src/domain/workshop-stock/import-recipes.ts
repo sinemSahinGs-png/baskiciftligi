@@ -33,6 +33,9 @@ function colorNorm(value: string): string {
     .replaceAll("ivory", "fildisi")
     .replaceAll("white", "beyaz")
     .replaceAll("black", "siyah")
+    .replaceAll("marble", "mermer")
+    .replaceAll("haki yeşil", "haki")
+    .replaceAll("haki yesil", "haki")
     .replaceAll("gradient", "gecis")
     .replaceAll("geçiş", "gecis");
 }
@@ -43,9 +46,15 @@ export function findFilamentByColorHint(
 ): Filament | undefined {
   const want = colorNorm(colorHint);
   if (!want) return undefined;
-  const exact = filaments.find((item) => colorNorm(item.colorName) === want);
+  const ranked = [...filaments].sort((a, b) => {
+    const aShop = a.id.startsWith("octo-pla-") ? 0 : 1;
+    const bShop = b.id.startsWith("octo-pla-") ? 0 : 1;
+    if (aShop !== bShop) return aShop - bShop;
+    return a.id.localeCompare(b.id, "en");
+  });
+  const exact = ranked.find((item) => colorNorm(item.colorName) === want);
   if (exact) return exact;
-  return filaments.find(
+  return ranked.find(
     (item) =>
       colorNorm(item.colorName).includes(want) || want.includes(colorNorm(item.colorName)),
   );

@@ -4,22 +4,46 @@ export type ShopFilamentSeed = {
   id: string;
   colorName: string;
   colorHex: string;
+  imagePath?: string;
 };
 
 /** Atölyede kullanılan PLA renkleri — marka detayı yok. */
 export const SHOP_PLA_FILAMENTS: ShopFilamentSeed[] = [
-  { id: "octo-pla-siyah", colorName: "Siyah", colorHex: "#1a1a1a" },
-  { id: "octo-pla-beyaz", colorName: "Beyaz", colorHex: "#f4f7f7" },
-  { id: "octo-pla-kahverengi", colorName: "Kahverengi", colorHex: "#6b3f2a" },
-  { id: "octo-pla-fildisi", colorName: "Fildişi", colorHex: "#f3e6c8" },
-  { id: "octo-pla-kirmizi", colorName: "Kırmızı", colorHex: "#c62828" },
-  { id: "octo-pla-haki", colorName: "Haki", colorHex: "#6b7a3a" },
-  { id: "octo-pla-mavi-pembe", colorName: "Mavi Pembe Karışık", colorHex: "#7a6bb8" },
-  { id: "octo-pla-mor-siyah", colorName: "Mor Siyah Karışık", colorHex: "#4a2a5a" },
-  { id: "octo-pla-acik-kahve", colorName: "Açık Kahve", colorHex: "#b08968" },
-  { id: "octo-pla-altin", colorName: "Altın", colorHex: "#c9a227" },
-  { id: "octo-pla-pembe", colorName: "Pembe", colorHex: "#e891b2" },
+  { id: "octo-pla-siyah", colorName: "Siyah", colorHex: "#1a1a1a", imagePath: "/images/admin/filaments/siyah.png" },
+  { id: "octo-pla-beyaz", colorName: "Beyaz", colorHex: "#f4f7f7", imagePath: "/images/admin/filaments/beyaz.png" },
+  { id: "octo-pla-kahverengi", colorName: "Kahverengi", colorHex: "#6b3f2a", imagePath: "/images/admin/filaments/kahverengi.png" },
+  { id: "octo-pla-fildisi", colorName: "Fildişi", colorHex: "#f3e6c8", imagePath: "/images/admin/filaments/fildisi.png" },
+  { id: "octo-pla-kirmizi", colorName: "Kırmızı", colorHex: "#c62828", imagePath: "/images/admin/filaments/kirmizi.png" },
+  { id: "octo-pla-haki", colorName: "Haki", colorHex: "#6b7a3a", imagePath: "/images/admin/filaments/haki.png" },
+  { id: "octo-pla-mavi-pembe", colorName: "Mavi Pembe Karışık", colorHex: "#7a6bb8", imagePath: "/images/admin/filaments/mavi-pembe.png" },
+  { id: "octo-pla-mor-siyah", colorName: "Mor Siyah Karışık", colorHex: "#4a2a5a", imagePath: "/images/admin/filaments/mor-siyah.png" },
+  { id: "octo-pla-acik-kahve", colorName: "Açık Kahve", colorHex: "#b08968", imagePath: "/images/admin/filaments/acik-kahve.png" },
+  { id: "octo-pla-altin", colorName: "Altın", colorHex: "#c9a227", imagePath: "/images/admin/filaments/altin.png" },
+  { id: "octo-pla-pembe", colorName: "Pembe", colorHex: "#e891b2", imagePath: "/images/admin/filaments/pembe.png" },
+  { id: "octo-pla-mermer", colorName: "Mermer", colorHex: "#d9d2c5", imagePath: undefined },
 ];
+
+/** Operatör sayımı — kapalı makara adedi (1 makara = 1000 g). */
+export const SHOP_PLA_SEALED_COUNTS: Record<string, number> = {
+  "octo-pla-siyah": 4,
+  "octo-pla-kahverengi": 5,
+  "octo-pla-fildisi": 5,
+  "octo-pla-beyaz": 3,
+  "octo-pla-pembe": 1,
+  "octo-pla-mermer": 3,
+  "octo-pla-haki": 2,
+};
+
+export const SHOP_PLA_COUNT_IMPORT_ID = "shop-pla-sealed-2026-12-01";
+
+function colorKey(value: string) {
+  return value
+    .trim()
+    .toLocaleLowerCase("tr-TR")
+    .replaceAll("kahve", "kahverengi")
+    .replaceAll("haki yeşil", "haki")
+    .replaceAll("haki yesil", "haki");
+}
 
 function seedToFilament(seed: ShopFilamentSeed): Filament {
   return {
@@ -30,6 +54,7 @@ function seedToFilament(seed: ShopFilamentSeed): Filament {
     spoolSku: seed.id.toUpperCase(),
     brand: "",
     productLine: "",
+    imagePath: seed.imagePath,
     sealedSpools: 0,
     gramsPerSealedSpool: 1000,
     openGrams: 0,
@@ -37,31 +62,104 @@ function seedToFilament(seed: ShopFilamentSeed): Filament {
     grams: 0,
     purchaseTotalTry: null,
     costPerGramTry: null,
-    rateKind: "solid",
+    rateKind: seed.colorName === "Mermer" || seed.colorName.includes("Karışık") ? "gradient" : "solid",
     purchaseLots: [],
   };
 }
 
-/** Eksik shop PLA renklerini 0 g ile ekler; mevcut gramajlara dokunmaz. */
+function syncGrams(filament: Filament): Filament {
+  const sealed = Math.max(0, Math.round(filament.sealedSpools));
+  const per = Math.max(1, Math.round(filament.gramsPerSealedSpool || 1000));
+  const open = Math.max(0, Math.round(filament.openGrams));
+  return { ...filament, sealedSpools: sealed, gramsPerSealedSpool: per, openGrams: open, grams: sealed * per + open };
+}
+
+/** Eksik shop PLA renklerini ekler; görselleri günceller. */
 export function ensureShopFilaments(state: WorkshopStockState): WorkshopStockState {
   const byId = new Map(state.filaments.map((item) => [item.id, item]));
   let changed = false;
-  const next = [...state.filaments];
+  let next = state.filaments.map((item) => {
+    const seed = SHOP_PLA_FILAMENTS.find((row) => row.id === item.id);
+    if (!seed) return item;
+    if (seed.imagePath && item.imagePath !== seed.imagePath) {
+      changed = true;
+      return { ...item, imagePath: seed.imagePath, colorHex: item.colorHex || seed.colorHex };
+    }
+    return item;
+  });
+
   for (const seed of SHOP_PLA_FILAMENTS) {
     if (byId.has(seed.id)) continue;
-    // Aynı renk adı + PLA varsa shop id’ye bağlama; yalnızca yoksa ekle.
-    const sameColor = state.filaments.find(
+    const sameColor = next.find(
       (item) =>
         item.material.trim().toLocaleLowerCase("tr-TR") === "pla" &&
-        item.colorName.trim().toLocaleLowerCase("tr-TR") ===
-          seed.colorName.trim().toLocaleLowerCase("tr-TR"),
+        colorKey(item.colorName) === colorKey(seed.colorName),
     );
-    if (sameColor) continue;
-    next.push(seedToFilament(seed));
+    if (sameColor) {
+      // Prefer stable shop id: rename in place if legacy random id.
+      if (!sameColor.id.startsWith("octo-pla-")) {
+        next = next.map((item) =>
+          item.id === sameColor.id
+            ? syncGrams({
+                ...item,
+                id: seed.id,
+                colorName: seed.colorName,
+                colorHex: seed.colorHex,
+                imagePath: seed.imagePath ?? item.imagePath,
+                spoolSku: seed.id.toUpperCase(),
+              })
+            : item,
+        );
+        changed = true;
+      }
+      continue;
+    }
+    next = [...next, seedToFilament(seed)];
     changed = true;
   }
   if (!changed) return state;
   return { ...state, filaments: next };
+}
+
+/** Operatör makara sayımını shop PLA id’lerine yazar; aynı renkteki eski kayıtları sıfırlar. */
+export function applyShopFilamentSealedCounts(
+  state: WorkshopStockState,
+  counts: Record<string, number> = SHOP_PLA_SEALED_COUNTS,
+): WorkshopStockState {
+  const base = ensureShopFilaments(state);
+  const countedColors = new Set(
+    Object.keys(counts)
+      .map((id) => base.filaments.find((item) => item.id === id)?.colorName)
+      .filter(Boolean)
+      .map((name) => colorKey(String(name))),
+  );
+  const filaments = base.filaments.map((item) => {
+    if (item.id in counts) {
+      const sealed = Math.max(0, Math.round(counts[item.id] ?? 0));
+      return syncGrams({
+        ...item,
+        sealedSpools: sealed,
+        openGrams: 0,
+        gramsPerSealedSpool: item.gramsPerSealedSpool || 1000,
+      });
+    }
+    if (countedColors.has(colorKey(item.colorName))) {
+      return syncGrams({ ...item, sealedSpools: 0, openGrams: 0 });
+    }
+    return item;
+  });
+  return { ...base, filaments };
+}
+
+/** Makara sayımını bir kez uygular; sonraki GET’lerde eldeki sayımı ezmez. */
+export function applyShopFilamentSealedCountsOnce(state: WorkshopStockState): WorkshopStockState {
+  const base = ensureShopFilaments(state);
+  if ((base.appliedOpeningImports ?? []).includes(SHOP_PLA_COUNT_IMPORT_ID)) return base;
+  const counted = applyShopFilamentSealedCounts(base);
+  return {
+    ...counted,
+    appliedOpeningImports: [...(counted.appliedOpeningImports ?? []), SHOP_PLA_COUNT_IMPORT_ID],
+  };
 }
 
 export function filamentDisplayName(item: Pick<Filament, "colorName" | "material">): string {

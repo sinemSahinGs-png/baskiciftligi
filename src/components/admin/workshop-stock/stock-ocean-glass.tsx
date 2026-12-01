@@ -561,17 +561,27 @@ export function StockOceanGlass() {
                     const fill = spoolColor(item.colorHex, item.colorName);
                     return (
                       <div key={item.id} className="stock-filament-row">
-                        <span
-                          className="stock-spool"
-                          style={{
-                            background: fill,
-                            boxShadow:
-                              fill === "#1a1a1a" || fill === "#111111"
-                                ? "inset 0 0 0 2px rgb(255 255 255 / 0.35)"
-                                : undefined,
-                          }}
-                          aria-hidden
-                        />
+                        {item.imagePath ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            className="stock-spool is-photo"
+                            src={item.imagePath}
+                            alt=""
+                            aria-hidden
+                          />
+                        ) : (
+                          <span
+                            className="stock-spool"
+                            style={{
+                              background: fill,
+                              boxShadow:
+                                fill === "#1a1a1a" || fill === "#111111"
+                                  ? "inset 0 0 0 2px rgb(255 255 255 / 0.35)"
+                                  : undefined,
+                            }}
+                            aria-hidden
+                          />
+                        )}
                         <div className="stock-filament-meta">
                           <strong>
                             {filamentDisplayName(item)}

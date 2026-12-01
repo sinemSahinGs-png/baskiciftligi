@@ -167,15 +167,15 @@ describe("workshop recipe pack import", () => {
     const first = confirmProduction(state, { runId: "r2", variantKey: key, quantity: 1 });
     expect(first.error).toBeNull();
     expect(filamentAvailableGrams(first.state.filaments.find((f) => f.colorName === "Kahve")!)).toBe(
-      beforeBrown - 71,
+      beforeBrown - 43,
     );
     expect(filamentAvailableGrams(first.state.filaments.find((f) => f.colorName === "Fildişi")!)).toBe(
-      beforeIvory - 43,
+      beforeIvory - 71,
     );
     const retry = confirmProduction(first.state, { runId: "r2", variantKey: key, quantity: 1 });
     expect(retry.duplicate).toBe(true);
     expect(filamentAvailableGrams(retry.state.filaments.find((f) => f.colorName === "Kahve")!)).toBe(
-      beforeBrown - 71,
+      beforeBrown - 43,
     );
   });
 

@@ -19,6 +19,8 @@ export type Filament = {
   spoolSku: string;
   brand?: string;
   productLine?: string;
+  /** Optional swatch/photo under /images/admin/filaments/… */
+  imagePath?: string;
   /**
    * Net available grams (sealed × gramsPerSealedSpool + openGrams).
    * Kept in sync for older consumers and movement totals.
