@@ -2,11 +2,23 @@ import { findFilamentByColorHint } from "@/domain/workshop-stock/import-recipes"
 import { WORKSHOP_RECIPE_PACK } from "@/domain/workshop-stock/recipe-pack";
 import type { ProductRecipe, RecipeComponent, WorkshopStockState } from "@/domain/workshop-stock/types";
 
-const FIL_SEED_IDS = [
+/** Operatörün doğruladığı reçeteler — GET’te seed’den zorla yazılır. */
+const CONFIRMED_SEED_IDS = [
   "fil-ikili-kahve-fildisi",
   "fil-ikili-siyah-beyaz",
   "fil-ikili-haki-beyaz",
   "fil-ikili-mermer-siyah",
+  "geyik-ikili-kahve-fildisi",
+  "cam-agaci-4lu-haki-beyaz",
+  "siyah-vazo",
+  "ejderha-gradient-mor-siyah",
+  "ejderha-gradient-mavi-pembe",
+  "ejderha-altin",
+  "ejderha-gradient", // legacy alias → same payload as mor-siyah
+  "kuzgun",
+  "anne-figuru",
+  "kedi-anne-figuru",
+  "sakli-yuz",
 ] as const;
 
 function linesFromComponents(components: RecipeComponent[]) {
@@ -35,13 +47,19 @@ function resolveVariantKey(
   return first ? `bc:${first}` : existing?.variantKey ?? `seed:${entry.seedId}`;
 }
 
-/** Operatörün doğruladığı Fil 71/43 reçetelerini seed’den zorla yazar. */
+function recipeReady(components: RecipeComponent[]): boolean {
+  const hasGrams = components.every((part) => part.grams != null && part.grams >= 0);
+  const mapped = components.every((part) => !part.colorHint || part.filamentId);
+  return hasGrams && mapped && components.length > 0;
+}
+
+/** Operatörün doğruladığı reçeteleri seed’den zorla yazar. */
 export function syncOperatorFilRecipes(
   state: WorkshopStockState,
   knownVariantKeys: string[] = [],
 ): WorkshopStockState {
   let recipes = [...state.recipes];
-  for (const seedId of FIL_SEED_IDS) {
+  for (const seedId of CONFIRMED_SEED_IDS) {
     const entry = WORKSHOP_RECIPE_PACK.find((item) => item.seedId === seedId);
     if (!entry) continue;
     const components: RecipeComponent[] = entry.components.map((part) => {
@@ -60,7 +78,7 @@ export function syncOperatorFilRecipes(
       };
     });
     const lines = linesFromComponents(components);
-    const mapped = components.every((part) => !part.colorHint || part.filamentId);
+    const ready = recipeReady(components);
     const existing =
       recipes.find((item) => item.seedId === seedId) ??
       recipes.find((item) =>
@@ -81,12 +99,12 @@ export function syncOperatorFilRecipes(
       minutesPerUnit: entry.minutesPerUnit,
       unitsPerPlate: existing?.unitsPerPlate ?? null,
       minutesPerPlate: existing?.minutesPerPlate ?? null,
-      mappingVerified: mapped,
-      autoDeductEnabled: mapped,
-      status: mapped ? "ready" : "color_pending",
+      mappingVerified: ready,
+      autoDeductEnabled: ready,
+      status: ready ? "ready" : components.some((part) => part.grams == null) ? "recipe_missing" : "color_pending",
       historicalSellingPriceTl: entry.historicalSellingPriceTl,
       historicalNotes: entry.historicalNotes,
-      excludeActive: false,
+      excludeActive: Boolean(entry.excludeActive),
       conflicts: [],
     };
 
