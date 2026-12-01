@@ -43,6 +43,10 @@ function toPrepPackage(pkg: ExpressPackage): PrepPackage {
     orderDate: pkg.orderDate,
     lastDispatchAt: pkg.lastDispatchAt ?? null,
     origin: pkg.origin,
+    buyerName: pkg.buyerName ?? "",
+    invoiceStatus: pkg.invoiceStatus ?? null,
+    invoiceLink: pkg.invoiceLink ?? null,
+    totalPriceTry: pkg.totalPriceTry ?? null,
   };
 }
 

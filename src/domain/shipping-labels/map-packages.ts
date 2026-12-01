@@ -90,6 +90,21 @@ function lineImage(item: Record<string, unknown>): string {
   return "";
 }
 
+export function buyerNameFromShipment(row: Record<string, unknown>): string {
+  const bags = [row.shipmentAddress, row.invoiceAddress, row.customer, row.deliveryAddress];
+  for (const bag of bags) {
+    const rec = asRecord(bag);
+    if (!rec) continue;
+    const full = String(rec.fullName ?? rec.full_name ?? rec.name ?? "").trim();
+    if (full) return full;
+    const first = String(rec.firstName ?? rec.first_name ?? "").trim();
+    const last = String(rec.lastName ?? rec.last_name ?? "").trim();
+    const joined = `${first} ${last}`.trim();
+    if (joined) return joined;
+  }
+  return String(row.customerName ?? row.customerFullName ?? "").trim();
+}
+
 function mapLine(line: unknown): PackageLine[] {
   const item = asRecord(line);
   if (!item) return [];
@@ -106,6 +121,45 @@ function mapLine(line: unknown): PackageLine[] {
       imageUrl: lineImage(item),
     },
   ];
+}
+
+function moneyTry(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim()) {
+    const n = Number(value.replace(",", "."));
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function packageTotalTry(row: Record<string, unknown>, lines: unknown[]): number | null {
+  const direct = [
+    row.totalPrice,
+    row.packageTotalPrice,
+    row.grossAmount,
+    row.totalAmount,
+    row.packageAmount,
+  ];
+  for (const value of direct) {
+    const hit = moneyTry(value);
+    if (hit != null) return hit;
+  }
+  let sum = 0;
+  let any = false;
+  for (const line of lines) {
+    const item = asRecord(line);
+    if (!item) continue;
+    const qty = Number(item.quantity ?? 1);
+    const unit =
+      moneyTry(item.price) ??
+      moneyTry(item.amount) ??
+      moneyTry(item.lineTotalPrice) ??
+      moneyTry(item.vatBaseAmount);
+    if (unit == null) continue;
+    any = true;
+    sum += unit * (Number.isFinite(qty) && qty > 0 ? qty : 1);
+  }
+  return any ? Math.round(sum * 100) / 100 : null;
 }
 
 export function mapShipmentPackage(
@@ -127,6 +181,8 @@ export function mapShipmentPackage(
 
   const linesRaw = Array.isArray(row.lines) ? row.lines : [];
   const items = linesRaw.flatMap(mapLine);
+  const invoiceStatus = String(row.invoiceStatus ?? "").trim() || null;
+  const invoiceLink = String(row.invoiceLink ?? "").trim() || null;
 
   return {
     packageId,
@@ -138,6 +194,10 @@ export function mapShipmentPackage(
     orderDate: orderDateIso(row),
     origin: "trendyol",
     lastDispatchAt: verifiedTimestampIso(row.agreedDeliveryDate),
+    buyerName: buyerNameFromShipment(row),
+    invoiceStatus,
+    invoiceLink,
+    totalPriceTry: packageTotalTry(row, linesRaw),
   };
 }
 

@@ -123,7 +123,6 @@ function shouldAutoEnqueue(input: {
   printReady: boolean;
 }): boolean {
   if (!input.autoPrintEnabled) return false;
-  if (process.env.NODE_ENV === "production") return false;
   if (!input.hasBaselineOrders) return false;
   if (input.fromFirstSync) return false;
   if (!input.printReady) return false;

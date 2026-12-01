@@ -217,6 +217,19 @@ const CODE128_PATTERNS = [
   "11010011100","11000111010",
 ];
 
+export function createTrackingBarcodeDataUrl(tracking: string): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = 240;
+  canvas.height = 52;
+  const ctx = canvas.getContext("2d", { alpha: false });
+  if (!ctx) return "";
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawCode128(ctx, tracking, 6, 6, canvas.width - 12, canvas.height - 12);
+  return canvas.toDataURL("image/png");
+}
+
 function encodeCode128(value: string): string {
   const digits = /^\d+$/.test(value) && value.length % 2 === 0;
   const codes: number[] = [];

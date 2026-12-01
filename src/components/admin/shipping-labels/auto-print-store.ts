@@ -91,13 +91,15 @@ export function rememberSkipped(packageId: string, tracking: string) {
 
 export function overlayClientPrintState(state: ShippingLabelState): ShippingLabelState {
   const store = loadAutoPrintStore();
+  const hasLocalToggle =
+    typeof window !== "undefined" && Boolean(window.localStorage.getItem(KEY));
   const printed = new Set(store.printedKeys);
   const now = new Date().toISOString();
   return {
     ...state,
     settings: {
       ...state.settings,
-      autoPrintEnabled: store.enabled,
+      autoPrintEnabled: hasLocalToggle ? store.enabled : state.settings.autoPrintEnabled,
     },
     packages: state.packages.map((pkg) => {
       const key = printKey(pkg.packageId, pkg.cargoTrackingNumber);

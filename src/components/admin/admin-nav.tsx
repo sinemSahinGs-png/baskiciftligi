@@ -5,6 +5,7 @@ import type { Route } from "next";
 import { usePathname } from "next/navigation";
 import {
   Boxes,
+  Calculator,
   CircleDot,
   ChartNoAxesCombined,
   ChevronRight,
@@ -15,12 +16,14 @@ import {
   Store,
   Tags,
   Trophy,
+  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 
+import { OctoMark } from "@/components/brand/octo-mark";
 import { cn } from "@/lib/utils";
 
-type NavChild = { href: string; label: string; icon: LucideIcon };
+type NavChild = { href: string; label: string; icon: LucideIcon; exact?: boolean };
 type NavItem = {
   href: string;
   label: string;
@@ -47,7 +50,11 @@ const navigationGroups: { label: string; items: readonly NavItem[] }[] = [
         label: "Trendyol",
         icon: Store,
         children: [
+          { href: "/admin/trendyol", label: "Siparişler", icon: Package, exact: true },
+          { href: "/admin/trendyol/paketleme", label: "Paketleme", icon: Boxes },
           { href: "/admin/siparisler-etiket", label: "Barkod", icon: Printer },
+          { href: "/admin/trendyol/stok", label: "Stok", icon: Warehouse },
+          { href: "/admin/trendyol/muhasebe", label: "Muhasebe", icon: Calculator },
         ],
       },
       { href: "/admin/kategoriler", label: "Kategoriler", icon: Tags },
@@ -107,10 +114,8 @@ export function AdminNav({ scope = "full" }: { scope?: "full" | "lil_disc" }) {
                     aria-current={pathname === href ? "page" : undefined}
                     aria-expanded={children ? childOpen : undefined}
                     className={cn(
-                      "admin-nav-link group flex min-h-9 items-center gap-3 rounded-md px-3 text-sm font-semibold transition-[background-color,color,transform] duration-200",
-                      active
-                        ? "active bg-[#e0e7ff] text-[#1e3a8a]"
-                        : "text-[var(--admin-muted,#344054)] hover:bg-[#eef2ff] hover:text-[var(--admin-ink,#101828)]",
+                      "admin-nav-link group flex min-h-9 items-center gap-3 rounded-md px-3 text-sm font-semibold",
+                      active && "active",
                     )}
                   >
                     <Icon className="size-4" aria-hidden="true" />
@@ -130,7 +135,9 @@ export function AdminNav({ scope = "full" }: { scope?: "full" | "lil_disc" }) {
                     >
                       <ul>
                         {children.map((child) => {
-                          const childActive = pathname.startsWith(child.href);
+                          const childActive = child.exact
+                            ? pathname === child.href
+                            : pathname.startsWith(child.href);
                           const ChildIcon = child.icon;
                           return (
                             <li key={child.href}>
@@ -138,10 +145,8 @@ export function AdminNav({ scope = "full" }: { scope?: "full" | "lil_disc" }) {
                                 href={child.href as Route}
                                 aria-current={childActive ? "page" : undefined}
                                 className={cn(
-                                  "flex min-h-9 items-center gap-2 rounded-md py-1 pr-3 pl-10 text-sm font-semibold transition-colors duration-200",
-                                  childActive
-                                    ? "bg-[#eef2ff] text-[#1e3a8a]"
-                                    : "text-[var(--admin-muted)] hover:bg-[#f8fafc] hover:text-[var(--admin-ink)]",
+                                  "admin-nav-child flex min-h-9 items-center gap-2 rounded-md py-1 pr-3 pl-10 text-sm font-semibold",
+                                  childActive && "active",
                                 )}
                               >
                                 <ChildIcon className="size-3.5" aria-hidden="true" />
@@ -165,8 +170,8 @@ export function AdminNav({ scope = "full" }: { scope?: "full" | "lil_disc" }) {
 
 export function AdminMark() {
   return (
-    <span className="grid size-9 place-items-center rounded-md bg-gradient-to-br from-[#1e40af] via-[#7c3aed] to-[#f43f5e] text-white">
-      <Boxes className="size-5" aria-hidden="true" />
+    <span className="admin-mark grid size-9 place-items-center">
+      <OctoMark className="size-5" />
     </span>
   );
 }

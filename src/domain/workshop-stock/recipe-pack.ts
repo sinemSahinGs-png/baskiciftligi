@@ -1,0 +1,461 @@
+import type { FilamentRateKind } from "@/domain/workshop-stock/costing";
+import { filamentCostFromGrams } from "@/domain/workshop-stock/costing";
+
+export type RecipePackComponent = {
+  id: string;
+  label: string;
+  role: "large" | "small" | "pair" | "single" | "unknown";
+  colorHint: string;
+  grams: number | null;
+  minutes: number | null;
+  rateKind: FilamentRateKind;
+};
+
+export type RecipePackEntry = {
+  seedId: string;
+  label: string;
+  /** Preferred barcode/SKU keys (ASCII + Turkish ı variants). First verified catalog hit wins. */
+  matchKeys: string[];
+  /** Name hints for review only — never auto-bind alone. */
+  nameHints: string[];
+  colorLabelHints: string[];
+  components: RecipePackComponent[];
+  minutesPerUnit: number | null;
+  mappingRequiresVerification: boolean;
+  historicalSellingPriceTl: number | null;
+  historicalNotes: string[];
+  /** Unassigned draft — no live product attach. */
+  unassigned?: boolean;
+  /** Exclude from active inventory / forecasts (e.g. Katana). */
+  excludeActive?: boolean;
+};
+
+function c(
+  partial: Omit<RecipePackComponent, "rateKind"> & { rateKind?: FilamentRateKind },
+): RecipePackComponent {
+  return { rateKind: "solid", ...partial };
+}
+
+/**
+ * Workshop production recipe pack — filament costs only.
+ * Does not write live marketplace prices.
+ */
+export const WORKSHOP_RECIPE_PACK: RecipePackEntry[] = [
+  {
+    seedId: "fil-ikili-kahve-fildisi",
+    label: "İkili Fil Biblo · Kahverengi + Fildişi",
+    matchKeys: ["ndd-01-khv", "octo-fıl-001-khv", "octo-fil-001-khv"],
+    nameHints: ["İkili Fil", "Fil Biblo", "2'li", "Kahverengi", "Fildişi"],
+    colorLabelHints: ["Kahverengi & Fildişi", "Kahve"],
+    mappingRequiresVerification: true,
+    minutesPerUnit: 300,
+    historicalSellingPriceTl: 120,
+    historicalNotes: ["Tarihsel satış fiyatı 120 TL (filament maliyeti ayrı)."],
+    components: [
+      c({
+        id: "large",
+        label: "Büyük parça",
+        role: "large",
+        colorHint: "Kahverengi",
+        grams: 71,
+        minutes: null,
+        rateKind: "solid",
+      }),
+      c({
+        id: "small",
+        label: "Küçük parça",
+        role: "small",
+        colorHint: "Fildişi",
+        grams: 43,
+        minutes: null,
+        rateKind: "solid",
+      }),
+    ],
+  },
+  {
+    seedId: "fil-ikili-siyah-beyaz",
+    label: "İkili Fil Biblo · Siyah + Beyaz",
+    matchKeys: ["octo-fıl-2lı-001", "octo-fil-2li-001", "ndd01-syhbyz"],
+    nameHints: ["İkili Fil", "Siyah & Beyaz"],
+    colorLabelHints: ["Siyah & Beyaz", "Siyah Beyaz"],
+    mappingRequiresVerification: true,
+    minutesPerUnit: 300,
+    historicalSellingPriceTl: 120,
+    historicalNotes: ["Tarihsel satış fiyatı 120 TL."],
+    components: [
+      c({
+        id: "large",
+        label: "Büyük parça",
+        role: "large",
+        colorHint: "Siyah",
+        grams: 71,
+        minutes: null,
+      }),
+      c({
+        id: "small",
+        label: "Küçük parça",
+        role: "small",
+        colorHint: "Beyaz",
+        grams: 43,
+        minutes: null,
+      }),
+    ],
+  },
+  {
+    seedId: "fil-ikili-haki-beyaz",
+    label: "İkili Fil Biblo · Haki + Beyaz",
+    matchKeys: ["ndd-01-hak", "octo-fıl-001-hak", "octo-fil-001-hak"],
+    nameHints: ["İkili Fil", "Haki", "Beyaz"],
+    colorLabelHints: ["Haki"],
+    mappingRequiresVerification: true,
+    minutesPerUnit: 300,
+    historicalSellingPriceTl: 120,
+    historicalNotes: ["Tarihsel satış fiyatı 120 TL."],
+    components: [
+      c({
+        id: "large",
+        label: "Büyük parça",
+        role: "large",
+        colorHint: "Haki",
+        grams: 71,
+        minutes: null,
+      }),
+      c({
+        id: "small",
+        label: "Küçük parça",
+        role: "small",
+        colorHint: "Beyaz",
+        grams: 43,
+        minutes: null,
+      }),
+    ],
+  },
+  {
+    seedId: "geyik-ikili-kahve-fildisi",
+    label: "İkili Geyik · Kahverengi + Fildişi",
+    matchKeys: ["yka-01-gyk"],
+    nameHints: ["İkili Geyik", "Geyik", "Yılbaşı"],
+    colorLabelHints: ["Bej", "Kahverengi", "Fildişi"],
+    mappingRequiresVerification: true,
+    minutesPerUnit: 600,
+    historicalSellingPriceTl: 228,
+    historicalNotes: ["Tarihsel satış fiyatı 228 TL.", "Eşleşme adı/renk doğrulanmalı."],
+    components: [
+      c({
+        id: "large",
+        label: "Büyük parça",
+        role: "large",
+        colorHint: "Kahverengi",
+        grams: 75,
+        minutes: 360,
+      }),
+      c({
+        id: "small",
+        label: "Küçük parça",
+        role: "small",
+        colorHint: "Fildişi",
+        grams: 46,
+        minutes: 240,
+      }),
+    ],
+  },
+  {
+    seedId: "zurafa-ikili-draft",
+    label: "İkili Zürafa",
+    matchKeys: ["oct-grf-001-sy", "oct-grf-002", "oct-grf-003", "oct-grf-004"],
+    nameHints: ["İkili Zürafa", "Zürafa"],
+    colorLabelHints: [],
+    mappingRequiresVerification: true,
+    minutesPerUnit: null,
+    historicalSellingPriceTl: null,
+    historicalNotes: [
+      "İlk renk büyük parçaya, ikinci renk küçük parçaya aittir.",
+      "Gram ve süre girilene kadar otomatik düşüm yok.",
+    ],
+    components: [
+      c({
+        id: "large",
+        label: "Büyük parça",
+        role: "large",
+        colorHint: "",
+        grams: null,
+        minutes: null,
+      }),
+      c({
+        id: "small",
+        label: "Küçük parça",
+        role: "small",
+        colorHint: "",
+        grams: null,
+        minutes: null,
+      }),
+    ],
+  },
+  {
+    seedId: "cam-agaci-4lu-haki-beyaz",
+    label: "Haki + Beyaz Çam Ağacı Seti — 4 adet",
+    matchKeys: ["yka-01-noel", "yka-01-hdy"],
+    nameHints: ["Çam", "Ağaç", "Yılbaşı", "4'lü"],
+    colorLabelHints: ["Haki", "Beyaz"],
+    mappingRequiresVerification: true,
+    minutesPerUnit: 330,
+    historicalSellingPriceTl: null,
+    historicalNotes: [
+      "80 g haki ve 58 g beyaz değerleri ikişer ağacı kapsar; tekrar ×2 yapılmaz.",
+      "Katalog eşleşmesi operatör onayı ister.",
+    ],
+    components: [
+      c({
+        id: "khaki-pair",
+        label: "İki haki ağaç",
+        role: "pair",
+        colorHint: "Haki",
+        grams: 80,
+        minutes: 180,
+      }),
+      c({
+        id: "white-pair",
+        label: "İki beyaz ağaç",
+        role: "pair",
+        colorHint: "Beyaz",
+        grams: 58,
+        minutes: 150,
+      }),
+    ],
+  },
+  {
+    seedId: "anne-figuru",
+    label: "Anne Figürü",
+    matchKeys: ["elan-emb-01-bakır", "elan-emb-01-bakir", "oct-kedı-001-bkr", "oct-kedi-001-bkr"],
+    nameHints: ["Anne Figürü", "Anne"],
+    colorLabelHints: ["Siyah"],
+    mappingRequiresVerification: true,
+    minutesPerUnit: 210,
+    historicalSellingPriceTl: null,
+    historicalNotes: ["Filament rengi doğrulanana kadar eşleşme bekler."],
+    components: [
+      c({
+        id: "single",
+        label: "Figür",
+        role: "single",
+        colorHint: "Siyah",
+        grams: 119,
+        minutes: 210,
+      }),
+    ],
+  },
+  {
+    seedId: "tavsan-ikili",
+    label: "İkili Tavşan",
+    matchKeys: [],
+    nameHints: ["İkili Tavşan", "Tavşan"],
+    colorLabelHints: [],
+    mappingRequiresVerification: true,
+    minutesPerUnit: 360,
+    historicalSellingPriceTl: null,
+    historicalNotes: ["Varyant/renk eşleşmesi bulunamadı — taslak."],
+    unassigned: true,
+    components: [
+      c({
+        id: "a",
+        label: "Birinci parça",
+        role: "large",
+        colorHint: "",
+        grams: 100,
+        minutes: 180,
+      }),
+      c({
+        id: "b",
+        label: "İkinci parça",
+        role: "small",
+        colorHint: "",
+        grams: 60,
+        minutes: 180,
+      }),
+    ],
+  },
+  {
+    seedId: "kuzgun",
+    label: "Kuzgun",
+    matchKeys: ["kzg01-syh", "kzg-01-gms"],
+    nameHints: ["Kuzgun"],
+    colorLabelHints: ["Siyah"],
+    mappingRequiresVerification: true,
+    minutesPerUnit: 380,
+    historicalSellingPriceTl: null,
+    historicalNotes: ["Yalnız doğrulanmış filament stoğu kullanılır."],
+    components: [
+      c({
+        id: "single",
+        label: "Kuzgun",
+        role: "single",
+        colorHint: "Siyah",
+        grams: 124,
+        minutes: 380,
+      }),
+    ],
+  },
+  {
+    seedId: "ejderha-gradient",
+    label: "Ejderha (gradient)",
+    matchKeys: ["drg-01-msyh"],
+    nameHints: ["Ejderha", "Hareketli", "Mor Siyah"],
+    colorLabelHints: ["Mor Siyah Geçiş", "Gradient"],
+    mappingRequiresVerification: true,
+    minutesPerUnit: 328,
+    historicalSellingPriceTl: 156,
+    historicalNotes: [
+      "Tarihsel satış 156 TL.",
+      "Kampanya senaryosu: 249 TL liste → %20 indirim 199,20 TL (canlı fiyata yazılmaz).",
+      "Yalnız doğrulanmış eşleşen varyanta uygulanır.",
+    ],
+    components: [
+      c({
+        id: "single",
+        label: "Ejderha",
+        role: "single",
+        colorHint: "Gradient",
+        grams: 68,
+        minutes: 328,
+        rateKind: "gradient",
+      }),
+    ],
+  },
+  {
+    seedId: "gozlukluk",
+    label: "Gözlüklük",
+    matchKeys: ["gzs01-kss", "gzs01-ks", "gzs01-be", "gzs01-pmb", "gzs01-khv"],
+    nameHints: ["Gözlüklük", "Gözlük"],
+    colorLabelHints: [],
+    mappingRequiresVerification: true,
+    minutesPerUnit: 60,
+    historicalSellingPriceTl: null,
+    historicalNotes: ["Birden fazla Gözlük SKU’su var — operatör net varyantı seçmeli."],
+    components: [
+      c({
+        id: "single",
+        label: "Gözlüklük",
+        role: "single",
+        colorHint: "",
+        grams: 26,
+        minutes: 60,
+      }),
+    ],
+  },
+  {
+    seedId: "siyah-vazo",
+    label: "Siyah Vazo",
+    matchKeys: ["bakir", "octo-gothıc-rose-01syh", "octo-gothic-rose-01syh"],
+    nameHints: ["Siyah Vazo", "Vazo"],
+    colorLabelHints: ["Siyah"],
+    mappingRequiresVerification: true,
+    minutesPerUnit: 480,
+    historicalSellingPriceTl: null,
+    historicalNotes: [
+      "Tarihsel vazo fiyatı 290 TL — siyah varyanta ait olduğu doğrulanmadı.",
+      "Kampanya senaryosu: 419 → %20 → 335,20 TL (canlı fiyata yazılmaz).",
+    ],
+    components: [
+      c({
+        id: "single",
+        label: "Vazo",
+        role: "single",
+        colorHint: "Siyah",
+        grams: 175,
+        minutes: 480,
+      }),
+    ],
+  },
+  {
+    seedId: "anahtarlik-draft",
+    label: "Anahtarlık (taslak)",
+    matchKeys: [],
+    nameHints: ["Anahtarlık"],
+    colorLabelHints: [],
+    mappingRequiresVerification: true,
+    minutesPerUnit: null,
+    historicalSellingPriceTl: null,
+    historicalNotes: [
+      "Kayıtlı baskı süresi 360 dk — parti boyutu ve varyant belirsiz; tek adet varsayılmaz.",
+      "Tarihsel filament maliyeti 14 TL; gram bilinmiyor. Otomatik düşüm yok.",
+    ],
+    unassigned: true,
+    components: [
+      c({
+        id: "unknown",
+        label: "Bilinmeyen parti",
+        role: "unknown",
+        colorHint: "",
+        grams: null,
+        minutes: 360,
+      }),
+    ],
+  },
+  {
+    seedId: "mini-urun-draft",
+    label: "Mini Ürün (atanmamış)",
+    matchKeys: [],
+    nameHints: ["Mini Ürün"],
+    colorLabelHints: [],
+    mappingRequiresVerification: true,
+    minutesPerUnit: 180,
+    historicalSellingPriceTl: null,
+    historicalNotes: [
+      "45 g · 180 dk · tahmini filament 24,75 TL (katı PLA).",
+      "Ürün/varyant/filament eşleşmesi yok — canlı listeye bağlanmaz.",
+    ],
+    unassigned: true,
+    components: [
+      c({
+        id: "single",
+        label: "Mini",
+        role: "single",
+        colorHint: "",
+        grams: 45,
+        minutes: 180,
+      }),
+    ],
+  },
+  {
+    seedId: "katana-excluded",
+    label: "Katana (satıştan kaldırıldı)",
+    matchKeys: ["ktn-01-syh", "ktn-byz", "ktn-01-ysl", "ktn01-mvsh"],
+    nameHints: ["Katana", "Katlanabilir"],
+    colorLabelHints: [],
+    mappingRequiresVerification: false,
+    minutesPerUnit: null,
+    historicalSellingPriceTl: null,
+    historicalNotes: ["Satıştan kaldırıldı — aktif listeden ve yeni otomatik tüketimden hariç."],
+    excludeActive: true,
+    components: [],
+  },
+];
+
+export function packFilamentReferenceCost(entry: RecipePackEntry): number | null {
+  let total = 0;
+  let any = false;
+  for (const component of entry.components) {
+    const cost = filamentCostFromGrams(component.grams, component.rateKind);
+    if (cost == null) continue;
+    any = true;
+    total += cost;
+  }
+  return any ? Math.round(total * 100) / 100 : null;
+}
+
+export function normalizeCatalogKey(value: string): string {
+  return value
+    .trim()
+    .toLocaleLowerCase("tr-TR")
+    .normalize("NFC")
+    .replace(/^bc:/, "")
+    .replace(/^sku:/, "");
+}
+
+/** Map ASCII i/I in codes to Turkish ı for barcode compare helpers. */
+export function barcodeKeyAliases(value: string): string[] {
+  const base = normalizeCatalogKey(value);
+  const ascii = base.replaceAll("ı", "i").replaceAll("İ", "i");
+  const turkish = base.replaceAll("i", "ı");
+  return [...new Set([base, ascii, turkish])];
+}

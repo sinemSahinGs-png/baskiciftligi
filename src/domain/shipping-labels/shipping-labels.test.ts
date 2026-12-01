@@ -73,8 +73,9 @@ function pickingPackage(
     cargoProviderName: "Trendyol Express Marketplace",
     trendyolStatus: "Picking",
     orderDate,
-    origin: "demo",
+    origin: "trendyol",
     lastDispatchAt: null,
+    buyerName: "",
   };
 }
 
@@ -147,6 +148,36 @@ describe("Trendyol Express filter", () => {
     expect(packages[1]?.lastDispatchAt).toBeNull();
     expect(packages[0]?.items[0]?.sku).toBe("SKU-1");
     expect(packages[0]?.items[0]?.barcode).toBe("868");
+  });
+
+  it("maps shipment address full name and falls back to empty", () => {
+    const named = mapShipmentPackagesPayload({
+      content: [
+        {
+          shipmentPackageId: 21,
+          orderNumber: "N1",
+          cargoTrackingNumber: "7280027504111121",
+          cargoProviderName: "Trendyol Express",
+          status: "Picking",
+          shipmentAddress: { firstName: "Ali", lastName: "Kaya" },
+          lines: [{ productName: "X", quantity: 1 }],
+        },
+      ],
+    });
+    expect(named[0]?.buyerName).toBe("Ali Kaya");
+    const packages = mapShipmentPackagesPayload({
+      content: [
+        {
+          shipmentPackageId: 22,
+          orderNumber: "N2",
+          cargoTrackingNumber: "7280027504111122",
+          cargoProviderName: "Trendyol Express",
+          status: "Picking",
+          lines: [{ productName: "X", quantity: 1 }],
+        },
+      ],
+    });
+    expect(packages[0]?.buyerName).toBe("");
   });
 
   it("drops placeholder merchantSku so catalog cannot match the wrong product", () => {
@@ -249,6 +280,27 @@ describe("demo poll scenarios", () => {
     expect(state.autoPrintedKeys).toContain(
       printKey("3330111113", "7280027504111112"),
     );
+  });
+
+  it("auto-queues a new Picking package once tracking appears after the first poll", () => {
+    let state = emptyShippingLabelState();
+    const baseline = pickingPackage("p-old", "2026-11-29T18:00:00.000Z", "7280027504000099");
+    state = mergeShipmentSnapshot(state, [baseline], T0, { dataMode: "live" });
+    state = setAutoPrintEnabled(state, true, T1);
+    const fresh = pickingPackage("p-new", "2026-11-29T19:00:00.000Z", "");
+    state = mergeShipmentSnapshot(state, [baseline, fresh], T1, { dataMode: "live" });
+    expect(state.jobs.some((job) => job.packageId === "p-new")).toBe(false);
+    expect(state.packages.find((pkg) => pkg.packageId === "p-new")?.printStatus).toBe(
+      "waiting_tracking",
+    );
+    state = mergeShipmentSnapshot(
+      state,
+      [baseline, pickingPackage("p-new", "2026-11-29T19:00:00.000Z", "7280027504000088")],
+      T2,
+      { dataMode: "live" },
+    );
+    expect(state.jobs.some((job) => job.packageId === "p-new")).toBe(true);
+    expect(state.packages.find((pkg) => pkg.packageId === "p-new")?.printStatus).toBe("queued");
   });
 
   it("does not auto-print a baseline package when tracking arrives later", () => {
@@ -420,6 +472,7 @@ describe("live mode leftover demo jobs", () => {
         orderDate: "2026-11-29T19:00:00.000Z",
         origin: "trendyol" as const,
         lastDispatchAt: null,
+        buyerName: "",
       },
     ];
     state = mergeShipmentSnapshot(state, live, T2, { dataMode: "live" });

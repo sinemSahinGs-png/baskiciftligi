@@ -8,6 +8,7 @@ import {
   Wallet,
 } from "lucide-react";
 
+import { AdminDashEnter } from "@/components/admin/admin-dash-enter";
 import { AdminPageHeader } from "@/components/admin/admin-page";
 import {
   cancelUnpaidCheckoutOrdersSince,
@@ -70,7 +71,7 @@ export default async function AdminDashboardPage() {
   ];
 
   return (
-    <>
+    <AdminDashEnter>
       <AdminPageHeader
         eyebrow={lilOnly ? "LIL’ DISC" : "Satış paneli"}
         title={lilOnly ? "Günlük LIL’ DISC siparişleri" : "Günlük satış özeti"}
@@ -79,7 +80,7 @@ export default async function AdminDashboardPage() {
           lilOnly ? (
             <Link
               href="/admin/lil-disc"
-              className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#f27a1a] px-5 text-sm font-bold text-white"
+              className="admin-btn admin-btn-primary inline-flex min-h-10 items-center gap-2 px-5 text-sm"
             >
               Albüm ekle
               <Plus className="size-4" aria-hidden="true" />
@@ -88,13 +89,13 @@ export default async function AdminDashboardPage() {
             <>
               <Link
                 href="/admin/lil-disc"
-                className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-4 text-sm font-semibold"
+                className="admin-btn admin-btn-ghost inline-flex min-h-10 items-center px-4 text-sm"
               >
                 LIL’ DISC
               </Link>
               <Link
                 href="/admin/trendyol"
-                className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#f27a1a] px-5 text-sm font-bold text-white"
+                className="admin-btn admin-btn-primary admin-action-trendyol inline-flex min-h-10 items-center gap-2 px-5 text-sm"
               >
                 Trendyol çek
                 <Plus className="size-4" aria-hidden="true" />
@@ -105,33 +106,27 @@ export default async function AdminDashboardPage() {
       />
 
       {ops ? (
-        <Link
-          href="/admin/gorevler"
-          className="mb-6 flex items-center justify-between rounded-2xl border border-cyan/20 bg-cyan/5 px-5 py-4"
-        >
+        <Link href="/admin/gorevler" className="admin-task-strip mb-6 flex items-center justify-between px-5 py-4">
           <span>
-            <span className="block text-[0.65rem] font-bold tracking-[0.14em] text-cyan uppercase">
+            <span className="block text-[0.65rem] font-bold tracking-[0.14em] uppercase">
               Görevler
             </span>
             <span className="mt-1 block text-sm">
               {ops.openSite + ops.openGrowth} açık · {ops.xp} XP
             </span>
           </span>
-          <ArrowRight className="size-4 text-cyan" />
+          <ArrowRight className="size-4" />
         </Link>
       ) : null}
 
       <section aria-label="Bugün" className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
         {metrics.map(({ label, value, detail, icon: Icon }) => (
-          <article
-            key={label}
-            className="rounded-2xl border border-white/10 bg-[#12151a] p-5"
-          >
+          <article key={label} className="admin-metric p-5">
             <div className="flex items-start justify-between">
-              <p className="text-[0.7rem] font-bold tracking-[0.12em] text-[#f27a1a] uppercase">
+              <p className="admin-metric-label text-[0.7rem] font-bold tracking-[0.12em] uppercase">
                 {label}
               </p>
-              <Icon className="size-4 text-[#f27a1a]" aria-hidden="true" />
+              <Icon className="size-4" aria-hidden="true" />
             </div>
             <p className="tabular mt-5 font-heading text-3xl font-semibold tracking-[-0.04em]">
               {value}
@@ -141,12 +136,12 @@ export default async function AdminDashboardPage() {
         ))}
       </section>
 
-      <section className="mt-6 overflow-hidden rounded-2xl border border-white/10">
-        <div className="flex items-center justify-between border-b border-white/10 bg-[#12151a] px-5 py-4">
+      <section className="admin-orders-panel mt-6 overflow-hidden">
+        <div className="admin-orders-head flex items-center justify-between px-5 py-4">
           <h2 className="font-heading text-lg font-semibold">Siparişler</h2>
           <Link
             href="/admin/siparisler"
-            className="inline-flex items-center gap-1 text-sm font-semibold text-[#f27a1a]"
+            className="inline-flex items-center gap-1 text-sm font-semibold"
           >
             Tümü
             <ArrowRight className="size-4" aria-hidden="true" />
@@ -157,48 +152,50 @@ export default async function AdminDashboardPage() {
             Henüz sipariş yok. Müşteri ödeme tamamlayınca burada görünür.
           </p>
         ) : (
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-white/10 text-[0.7rem] tracking-wide text-muted-foreground uppercase">
-              <tr>
-                <th className="px-5 py-3">Sipariş</th>
-                <th className="px-5 py-3">Müşteri</th>
-                <th className="px-5 py-3">Kanal</th>
-                <th className="px-5 py-3">Tutar</th>
-                <th className="px-5 py-3">Ödeme</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recent.map((row) => (
-                <tr key={row.id} className="border-b border-white/5">
-                  <td className="px-5 py-3 font-semibold">
-                    {row.orderNumber}
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      {row.itemNames.slice(0, 2).join(", ")}
-                    </span>
-                  </td>
-                  <td className="px-5 py-3">
-                    {row.customerName}
-                    <span className="block text-xs text-muted-foreground">
-                      {row.customerEmail}
-                    </span>
-                  </td>
-                  <td className="px-5 py-3">{channelLabel(row.channel)}</td>
-                  <td className="px-5 py-3">{formatMoney(row.totalMinor)}</td>
-                  <td className="px-5 py-3">
-                    <span
-                      className={
-                        row.paymentStatus === "paid"
-                          ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300"
-                          : "rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-200"
-                      }
-                    >
-                      {row.paymentStatus}
-                    </span>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="admin-table min-w-full text-left text-sm">
+              <thead className="text-[0.7rem] tracking-wide text-muted-foreground uppercase">
+                <tr>
+                  <th className="px-5 py-3">Sipariş</th>
+                  <th className="px-5 py-3">Müşteri</th>
+                  <th className="px-5 py-3">Kanal</th>
+                  <th className="px-5 py-3">Tutar</th>
+                  <th className="px-5 py-3">Ödeme</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {recent.map((row) => (
+                  <tr key={row.id}>
+                    <td className="px-5 py-3 font-semibold">
+                      {row.orderNumber}
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        {row.itemNames.slice(0, 2).join(", ")}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3">
+                      {row.customerName}
+                      <span className="block text-xs text-muted-foreground">
+                        {row.customerEmail}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3">{channelLabel(row.channel)}</td>
+                    <td className="px-5 py-3">{formatMoney(row.totalMinor)}</td>
+                    <td className="px-5 py-3">
+                      <span
+                        className={
+                          row.paymentStatus === "paid"
+                            ? "admin-pill-ready"
+                            : "admin-pill-wait"
+                        }
+                      >
+                        {row.paymentStatus}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
@@ -207,6 +204,6 @@ export default async function AdminDashboardPage() {
           Katalogda {catalog.activeProductCount} aktif ürün var.
         </p>
       ) : null}
-    </>
+    </AdminDashEnter>
   );
 }

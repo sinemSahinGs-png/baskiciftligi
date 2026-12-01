@@ -64,6 +64,11 @@ export function nextCourierAtMs(nowMs: number): number {
   return istanbulWallTimeMs(tomorrow.year, tomorrow.month, tomorrow.day, COURIER_HOUR);
 }
 
+export function istanbulDateKey(atMs = Date.now()): string {
+  const parts = istanbulParts(atMs);
+  return `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`;
+}
+
 export function formatIstanbulDateTime(isoOrMs: string | number) {
   const date = typeof isoOrMs === "number" ? new Date(isoOrMs) : new Date(isoOrMs);
   if (Number.isNaN(date.getTime())) return "";

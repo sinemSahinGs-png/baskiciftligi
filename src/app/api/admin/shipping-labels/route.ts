@@ -49,9 +49,7 @@ export async function POST(request: Request) {
   };
   try {
     if (body.action === "autoPrint") {
-      if (process.env.NODE_ENV !== "production") {
-        await updateAutoPrint(Boolean(body.autoPrintEnabled));
-      }
+      await updateAutoPrint(Boolean(body.autoPrintEnabled));
       return NextResponse.json(await refreshShippingLabels());
     }
     if (body.action === "demoScenario") {

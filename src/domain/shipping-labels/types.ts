@@ -48,8 +48,19 @@ export type ExpressPackage = {
   origin: PackageOrigin;
   /** Verified Trendyol agreedDeliveryDate; null if the API omitted it. */
   lastDispatchAt: string | null;
+  /** Authorized Trendyol shipment/invoice name when the API sends it. */
+  buyerName: string;
   /** 50×30 short product line, catalog-derived. */
   labelSummary?: string;
+  /**
+   * Trendyol package invoiceStatus when the API sends it:
+   * NotInvoiced | Received | Rejected | Invoiced
+   */
+  invoiceStatus?: string | null;
+  /** Populated when Trendyol already has an invoice link. */
+  invoiceLink?: string | null;
+  /** Package total TRY when present on the shipment payload. */
+  totalPriceTry?: number | null;
 };
 
 export type ShippingDataSourceMode = "live" | "demo" | "error";

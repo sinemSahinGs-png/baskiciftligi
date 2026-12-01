@@ -1,50 +1,57 @@
+@import "./trendyol-lobby.css";
+
 .admin-shell {
-  --admin-bg: #f6eee4;
-  --admin-card: #fffaf4;
-  --admin-ink: #3b1220;
-  --admin-muted: #6b3a4a;
-  --admin-blue: #2563eb;
-  --admin-cobalt: #1d4ed8;
-  --admin-purple: #7c3aed;
-  --admin-coral: #e11d48;
-  --admin-blue-hover: #1d4ed8;
-  --admin-orange: #d97706;
-  --admin-green: #16a34a;
-  --admin-amber: #d97706;
-  --admin-red: #dc2626;
+  --admin-bg: #071218;
+  --admin-card: rgb(8 18 24 / 0.88);
+  --admin-ink: #eef6f8;
+  --admin-muted: #9bb8bc;
+  --admin-copper: #c4894a;
+  --admin-cyan: #7ee7e0;
+  --admin-blue: #7ee7e0;
+  --admin-cobalt: #c4894a;
+  --admin-purple: #8eb8b4;
+  --admin-coral: #e8a317;
+  --admin-blue-hover: #f0c36a;
+  --admin-orange: #e8a317;
+  --admin-green: #34d399;
+  --admin-amber: #e8a317;
+  --admin-red: #f87171;
   --background: var(--admin-bg);
   --foreground: var(--admin-ink);
   --card: var(--admin-card);
   --card-foreground: var(--admin-ink);
-  --muted: #e4e8f1;
+  --muted: rgb(10 22 28 / 0.7);
   --muted-foreground: var(--admin-muted);
-  --border: rgb(16 24 40 / 0.14);
-  --input: rgb(16 24 40 / 0.16);
-  --primary: var(--admin-blue);
-  --primary-foreground: #ffffff;
-  --cyan: var(--admin-blue);
+  --border: rgb(196 137 74 / 0.32);
+  --input: rgb(126 231 224 / 0.22);
+  --primary: var(--admin-amber);
+  --primary-foreground: #1a1208;
+  --cyan: var(--admin-cyan);
   --ink: var(--admin-ink);
-  --warm: var(--admin-coral);
-  --color-cyan: var(--admin-blue);
+  --warm: var(--admin-amber);
+  --color-cyan: var(--admin-cyan);
   --color-ink: var(--admin-ink);
   --color-card: var(--admin-card);
   --color-foreground: var(--admin-ink);
   --color-muted-foreground: var(--admin-muted);
   --color-background: var(--admin-bg);
+  position: relative;
+  isolation: isolate;
   color: var(--admin-ink);
   background: var(--admin-bg);
+  font-family: var(--font-plus-jakarta), var(--font-jakarta), sans-serif;
 }
 
 .admin-shell [class*="border-white/"] {
-  border-color: rgb(16 24 40 / 0.14);
+  border-color: rgb(196 137 74 / 0.28);
 }
 
 .admin-shell [class*="bg-black/"] {
-  background-color: rgb(16 24 40 / 0.04);
+  background-color: rgb(4 10 14 / 0.42);
 }
 
 .admin-shell [class*="hover:bg-white/"] {
-  background-color: rgb(29 78 216 / 0.08);
+  background-color: rgb(126 231 224 / 0.08);
 }
 
 .admin-shell .text-red-200 {
@@ -53,11 +60,11 @@
 
 .admin-shell .bg-red-500\/10,
 .admin-shell [class*="bg-red-500/10"] {
-  background-color: #ffe4e6;
+  background-color: rgb(248 113 113 / 0.12);
 }
 
 .admin-title-grad {
-  background: linear-gradient(90deg, #1e40af, #7c3aed 55%, #f43f5e);
+  background: linear-gradient(90deg, #f4e4c8, #e8a317 55%, #c4894a);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -87,8 +94,8 @@
 }
 
 .admin-btn-primary {
-  background: var(--admin-cobalt);
-  color: #fff;
+  background: var(--admin-amber);
+  color: #1a1208;
 }
 
 .admin-btn-primary:hover:not(:disabled) {
@@ -105,9 +112,9 @@
 }
 
 .admin-btn-ghost {
-  background: #fff;
+  background: rgb(8 18 24 / 0.72);
   color: var(--admin-ink);
-  border: 1px solid rgb(16 24 40 / 0.16);
+  border: 1px solid rgb(196 137 74 / 0.35);
 }
 
 .admin-btn-ghost:hover:not(:disabled) {
@@ -787,35 +794,17 @@
 }
 
 .arcade-desk {
-  --arcade-bg: #f7f7fd;
-  --arcade-nav: #efecff;
-  --arcade-row: #ffffff;
-  --arcade-ink: #24203d;
-  --arcade-muted: #6b6688;
-  --arcade-violet: #6242e8;
-  --arcade-mint: #c9ffe8;
-  --arcade-mint-row: #e9fff6;
-  --arcade-green: #0b6b4a;
-  --arcade-red: #e11d48;
-  --arcade-amber: #d97706;
-  --admin-bg: var(--arcade-bg);
-  --admin-card: var(--arcade-row);
-  --admin-ink: var(--arcade-ink);
-  --admin-muted: var(--arcade-muted);
-  --admin-blue: var(--arcade-violet);
-  --admin-cobalt: var(--arcade-violet);
-  --admin-purple: var(--arcade-violet);
-  --admin-green: var(--arcade-green);
-  --admin-red: var(--arcade-red);
-  --admin-amber: var(--arcade-amber);
-  --background: var(--arcade-bg);
-  --foreground: var(--arcade-ink);
-  background:
-    radial-gradient(900px 480px at 0% -10%, rgb(98 66 232 / 0.1), transparent 55%),
-    radial-gradient(720px 380px at 100% 0%, rgb(201 255 232 / 0.38), transparent 52%),
-    var(--arcade-bg);
-  color: var(--arcade-ink);
-  font-family: var(--font-plus-jakarta), var(--font-jakarta), sans-serif;
+  --arcade-bg: transparent;
+  --arcade-nav: rgb(8 18 24 / 0.78);
+  --arcade-row: rgb(8 18 24 / 0.86);
+  --arcade-ink: var(--admin-ink);
+  --arcade-muted: var(--admin-muted);
+  --arcade-violet: var(--admin-copper);
+  --arcade-mint: rgb(52 211 153 / 0.2);
+  --arcade-mint-row: rgb(6 32 28 / 0.88);
+  --arcade-green: var(--admin-green);
+  --arcade-red: var(--admin-red);
+  --arcade-amber: var(--admin-amber);
 }
 
 .arcade-desk .font-heading,
@@ -1200,6 +1189,341 @@
 
   .arcade-desk .prep-card:hover,
   .arcade-desk .admin-btn:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+.admin-panorama {
+  pointer-events: none;
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 0;
+  height: min(46vh, 28rem);
+  overflow: hidden;
+}
+
+.admin-panorama-layer {
+  position: absolute;
+  inset: -8px;
+  transform: scale(1.04);
+  will-change: transform;
+}
+
+.admin-panorama-image {
+  object-fit: cover;
+  object-position: 82% 12%;
+}
+
+.admin-caustic {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(42% 28% at 72% 18%, rgb(126 231 224 / 0.16), transparent 70%),
+    radial-gradient(30% 22% at 40% 8%, rgb(255 255 255 / 0.08), transparent 65%);
+  mix-blend-mode: screen;
+  animation: admin-caustic-drift 28s ease-in-out infinite;
+}
+
+.admin-panorama-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgb(7 18 24 / 0.12) 0%, rgb(7 18 24 / 0.2) 42%, var(--admin-bg) 100%),
+    linear-gradient(90deg, rgb(7 18 24 / 0.35), transparent 28%, transparent 72%, rgb(7 18 24 / 0.2));
+}
+
+.admin-shell > :not(.admin-panorama) {
+  position: relative;
+  z-index: 1;
+}
+
+.admin-header-bar {
+  background: rgb(7 16 22 / 0.78);
+  border-bottom: 1px solid rgb(196 137 74 / 0.28);
+  box-shadow:
+    inset 0 1px 0 rgb(126 231 224 / 0.08),
+    0 8px 28px rgb(0 0 0 / 0.28);
+  backdrop-filter: blur(16px) saturate(1.1);
+}
+
+.admin-mark {
+  color: var(--admin-amber);
+  border: 1px solid rgb(196 137 74 / 0.45);
+  border-radius: 999px;
+  background: rgb(12 22 28 / 0.85);
+  box-shadow: 0 0 16px rgb(232 163 23 / 0.18);
+}
+
+.admin-store-link,
+.admin-icon-btn {
+  border: 1px solid rgb(196 137 74 / 0.32);
+  border-radius: 8px;
+  background: rgb(8 18 24 / 0.8);
+  color: var(--admin-ink);
+}
+
+.admin-store-link:hover,
+.admin-icon-btn:hover {
+  border-color: rgb(126 231 224 / 0.4);
+}
+
+.admin-viewer {
+  border-left: 1px solid rgb(196 137 74 / 0.28);
+}
+
+.admin-sidebar,
+.admin-mobile-nav {
+  background: rgb(7 16 22 / 0.72);
+  border-color: rgb(196 137 74 / 0.22);
+}
+
+.admin-sidebar {
+  border-right: 1px solid rgb(196 137 74 / 0.22);
+}
+
+.admin-mobile-nav-panel {
+  border: 1px solid rgb(196 137 74 / 0.28);
+  border-radius: 14px;
+  background: rgb(8 18 24 / 0.92);
+}
+
+.admin-nav-link,
+.admin-nav-child {
+  color: var(--admin-muted);
+  border: 1px solid transparent;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.admin-nav-link:hover,
+.admin-nav-child:hover {
+  color: var(--admin-ink);
+  background: rgb(126 231 224 / 0.06);
+}
+
+.admin-nav-link.active,
+.admin-nav-child.active {
+  color: var(--admin-ink);
+  background: rgb(232 163 23 / 0.1);
+  border-color: rgb(232 163 23 / 0.2);
+  box-shadow: inset 3px 0 0 var(--admin-amber);
+}
+
+.admin-nav-link.active::before {
+  content: none;
+}
+
+.admin-nav-link:focus-visible,
+.admin-nav-child:focus-visible,
+.admin-metric:focus-visible,
+.admin-btn:focus-visible,
+.admin-store-link:focus-visible,
+.admin-icon-btn:focus-visible {
+  outline: 2px solid var(--admin-cyan);
+  outline-offset: 2px;
+}
+
+.admin-btn-primary:hover:not(:disabled) {
+  background: #f0c36a;
+}
+
+.admin-action-trendyol {
+  transition:
+    background-color 150ms ease,
+    transform 150ms ease,
+    box-shadow 150ms ease;
+  box-shadow: 0 8px 22px rgb(232 163 23 / 0.22);
+}
+
+.admin-action-trendyol:hover {
+  transform: translateY(-1px);
+}
+
+.admin-action-trendyol:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.admin-task-strip,
+.admin-metric,
+.admin-orders-panel {
+  border: 1px solid rgb(196 137 74 / 0.3);
+  border-radius: 14px;
+  background: var(--admin-card);
+  box-shadow:
+    inset 0 1px 0 rgb(126 231 224 / 0.08),
+    0 12px 32px rgb(0 0 0 / 0.28);
+}
+
+.admin-task-strip {
+  color: var(--admin-ink);
+}
+
+.admin-task-strip span:first-child span:first-child {
+  color: var(--admin-cyan);
+}
+
+.admin-metric {
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.admin-metric:hover {
+  transform: translateY(-2px);
+  border-color: rgb(126 231 224 / 0.42);
+}
+
+.admin-metric-label,
+.admin-metric svg {
+  color: var(--admin-amber);
+}
+
+.admin-orders-head {
+  border-bottom: 1px solid rgb(196 137 74 / 0.22);
+}
+
+.admin-orders-head a {
+  color: var(--admin-amber);
+}
+
+.admin-table thead {
+  border-bottom: 1px solid rgb(196 137 74 / 0.18);
+}
+
+.admin-table tbody tr {
+  border-bottom: 1px solid rgb(126 231 224 / 0.06);
+}
+
+.admin-pill-ready,
+.admin-pill-wait {
+  display: inline-flex;
+  border-radius: 999px;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.admin-pill-ready {
+  background: rgb(52 211 153 / 0.16);
+  color: var(--admin-green);
+}
+
+.admin-pill-wait {
+  background: rgb(232 163 23 / 0.16);
+  color: #f5d38a;
+}
+
+.admin-shell .eyebrow {
+  color: var(--admin-cyan);
+}
+
+.admin-shell .text-warm {
+  color: #f3d08a;
+}
+
+.admin-dash-enter .admin-task-strip,
+.admin-dash-enter .admin-metric,
+.admin-dash-enter .admin-orders-panel {
+  animation: admin-dash-rise 240ms ease both;
+}
+
+.admin-dash-enter .admin-metric:nth-child(1) {
+  animation-delay: 35ms;
+}
+.admin-dash-enter .admin-metric:nth-child(2) {
+  animation-delay: 70ms;
+}
+.admin-dash-enter .admin-metric:nth-child(3) {
+  animation-delay: 105ms;
+}
+.admin-dash-enter .admin-metric:nth-child(4) {
+  animation-delay: 140ms;
+}
+.admin-dash-enter .admin-orders-panel {
+  animation-delay: 175ms;
+}
+
+.admin-shell .prep-board,
+.admin-shell .barkod-desk {
+  --arcade-row: rgb(8 18 24 / 0.9);
+}
+
+.admin-shell .prep-card {
+  background: rgb(8 18 24 / 0.9);
+  border-color: rgb(196 137 74 / 0.28);
+  color: var(--admin-ink);
+}
+
+.admin-shell .prep-card.is-ready,
+.admin-shell .prep-flash.is-ready {
+  background: rgb(6 32 28 / 0.92);
+  transition: background-color 240ms ease;
+}
+
+.admin-shell .prep-flash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(167 243 208 / 0.28), transparent);
+  transform: translateX(-100%);
+  animation: arcade-sweep 240ms ease 1;
+  pointer-events: none;
+}
+
+.admin-shell .admin-table tr.printed-row {
+  background: rgb(6 32 28 / 0.72);
+}
+
+@keyframes admin-caustic-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(-4%, 6%, 0);
+    opacity: 0.85;
+  }
+}
+
+@keyframes admin-dash-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 767px) {
+  .admin-panorama {
+    height: 11rem;
+  }
+
+  .admin-panorama-image {
+    object-position: 88% 10%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-caustic,
+  .admin-dash-enter .admin-task-strip,
+  .admin-dash-enter .admin-metric,
+  .admin-dash-enter .admin-orders-panel,
+  .admin-shell .prep-flash::after {
+    animation: none !important;
+  }
+
+  .admin-metric:hover,
+  .admin-action-trendyol:hover,
+  .admin-action-trendyol:active {
     transform: none;
   }
 }

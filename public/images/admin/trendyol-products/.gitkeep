@@ -1,0 +1,1 @@
+Put dedicated capsule images here as {barcode}.png or {sku}.webp, then register the key in src/components/admin/trendyol-lobby/capsule-art.ts.

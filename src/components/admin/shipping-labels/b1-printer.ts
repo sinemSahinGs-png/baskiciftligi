@@ -45,6 +45,8 @@ type SerialNav = Navigator & {
   };
 };
 
+const KEEP_KEY = "octo-b1-keep";
+
 class B1DirectPrinter {
   private client: NiimbotAbstractClient | null = null;
   private name: string | null = null;
@@ -53,6 +55,9 @@ class B1DirectPrinter {
   private printing = false;
   private watchStarted = false;
   private watchBusy = false;
+  private keepAliveWanted = false;
+  private reconnectTimer = 0;
+  private watchTimer = 0;
   lastPayload: B1PrintPayload | null = null;
 
   subscribe(listener: StatusListener) {
@@ -80,6 +85,32 @@ class B1DirectPrinter {
     for (const listener of this.listeners) listener(connected, this.name);
   }
 
+  private markKeepAlive() {
+    this.keepAliveWanted = true;
+    try {
+      sessionStorage.setItem(KEEP_KEY, "1");
+    } catch {
+      /* ignore */
+    }
+  }
+
+  private wantsKeepAlive() {
+    if (this.keepAliveWanted) return true;
+    try {
+      return sessionStorage.getItem(KEEP_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  private hardenClient(client: NiimbotAbstractClient) {
+    // Admin açıkken geçici yanıt gecikmesinde kopmasın.
+    client.setHeartbeatMaxFails(0);
+    client.setHeartbeatInterval(2_000);
+    client.setHeartbeatAutoStart(true);
+    client.startHeartbeat();
+  }
+
   private bindClient(client: NiimbotAbstractClient, link: B1LinkKind) {
     this.client?.off("disconnect", this.onDisconnect);
     this.client = client;
@@ -87,10 +118,19 @@ class B1DirectPrinter {
     client.on("disconnect", this.onDisconnect);
   }
 
+  private scheduleReconnect(delayMs = 700) {
+    if (typeof window === "undefined" || !this.wantsKeepAlive() || this.printing) return;
+    window.clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = window.setTimeout(() => {
+      void this.maintainLink();
+    }, delayMs);
+  }
+
   private onDisconnect = () => {
     this.name = null;
     this.link = null;
     this.notify();
+    this.scheduleReconnect(500);
   };
 
   isPrinting() {
@@ -104,8 +144,8 @@ class B1DirectPrinter {
   private async armClient(client: NiimbotAbstractClient, link: B1LinkKind, deviceName: string) {
     this.bindClient(client, link);
     this.name = deviceName;
-    client.setHeartbeatAutoStart(true);
-    client.startHeartbeat();
+    this.markKeepAlive();
+    this.hardenClient(client);
     this.notify();
     return this.name;
   }
@@ -126,6 +166,7 @@ class B1DirectPrinter {
   async connectBluetoothSilent() {
     if (!navigator.bluetooth) return null;
     if (this.client?.isConnected() && this.link === "bluetooth") {
+      this.hardenClient(this.client);
       this.notify();
       return this.name ?? "B1";
     }
@@ -137,25 +178,44 @@ class B1DirectPrinter {
       return null;
     }
     if (!authorized) return null;
-    await this.dropClient();
     const client = new NiimbotBluetoothClient();
-    const info = await client.connect({ authorizedDevice: authorized });
-    return this.armClient(client, "bluetooth", info.deviceName ?? "B1");
+    try {
+      const info = await client.connect({ authorizedDevice: authorized });
+      await this.dropClient();
+      return this.armClient(client, "bluetooth", info.deviceName ?? authorized.name ?? "B1");
+    } catch {
+      try {
+        await client.disconnect();
+      } catch {
+        /* failed connect */
+      }
+      return this.isConnected() ? this.name : null;
+    }
   }
 
   async connectUsbSilent() {
     const serial = this.serialApi();
     if (!serial) return null;
     if (this.client?.isConnected() && this.link === "usb") {
+      this.hardenClient(this.client);
       this.notify();
       return this.name ?? "B1 USB";
     }
     const ports = await serial.getPorts();
     if (!ports[0]) return null;
-    await this.dropClient();
     const client = new NiimbotSerialClient();
-    const info = await client.connect({ authorizedPort: ports[0] as never });
-    return this.armClient(client, "usb", info.deviceName ?? "B1 USB");
+    try {
+      const info = await client.connect({ authorizedPort: ports[0] as never });
+      await this.dropClient();
+      return this.armClient(client, "usb", info.deviceName ?? "B1 USB");
+    } catch {
+      try {
+        await client.disconnect();
+      } catch {
+        /* failed connect */
+      }
+      return this.isConnected() ? this.name : null;
+    }
   }
 
   async connectFromClick() {
@@ -209,12 +269,21 @@ class B1DirectPrinter {
   startLinkWatch() {
     if (this.watchStarted || typeof window === "undefined") return;
     this.watchStarted = true;
+    try {
+      if (sessionStorage.getItem(KEEP_KEY) === "1") this.keepAliveWanted = true;
+    } catch {
+      /* ignore */
+    }
     const serial = this.serialApi();
     serial?.addEventListener("connect", this.onSerialConnect);
     serial?.addEventListener("disconnect", this.onSerialDisconnect);
-    window.setInterval(() => {
+    document.addEventListener("visibilitychange", this.onVisibility);
+    window.addEventListener("focus", this.onWindowFocus);
+    window.addEventListener("pageshow", this.onPageShow);
+    this.watchTimer = window.setInterval(() => {
       void this.maintainLink();
-    }, 4000);
+    }, 2_500);
+    void this.watchTimer;
     void this.maintainLink();
   }
 
@@ -223,7 +292,19 @@ class B1DirectPrinter {
   };
 
   private onSerialDisconnect = () => {
-    void this.maintainLink();
+    this.scheduleReconnect(300);
+  };
+
+  private onVisibility = () => {
+    if (document.visibilityState === "visible") this.scheduleReconnect(200);
+  };
+
+  private onWindowFocus = () => {
+    this.scheduleReconnect(200);
+  };
+
+  private onPageShow = () => {
+    this.scheduleReconnect(200);
   };
 
   async tryResume() {
@@ -310,8 +391,9 @@ class B1DirectPrinter {
       } catch {
         /* printEnd optional after timeout */
       }
-      if (client.isConnected()) client.startHeartbeat();
+      if (client.isConnected()) this.hardenClient(client);
       this.printing = false;
+      if (!client.isConnected() && this.wantsKeepAlive()) this.scheduleReconnect(400);
     }
   }
 }

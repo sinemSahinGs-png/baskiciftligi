@@ -1,0 +1,217 @@
+/* Shared Trendyol workspace: nav outside work scroll for all five routes */
+
+.admin-shell:has(.ty-ocean-shell) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+.admin-shell:has(.ty-ocean-shell) .admin-body-grid,
+.admin-shell:has(.ty-ocean-shell) .admin-body-grid > .min-w-0,
+.admin-shell:has(.ty-ocean-shell) #ana-icerik,
+.admin-shell:has(.ty-ocean-shell) .admin-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* mx-auto on .admin-body-grid otherwise content-sizes to 0 in this flex column */
+.admin-shell:has(.ty-ocean-shell) .admin-body-grid {
+  margin-left: 0;
+  margin-right: 0;
+  align-self: stretch;
+}
+
+.admin-shell:has(.ty-ocean-shell) #ana-icerik {
+  overflow: hidden;
+}
+
+.ty-ocean-shell.ocean-glass {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none;
+}
+
+.ty-ocean-shell .ocean-glass-console {
+  grid-template-columns: 13.2rem minmax(0, 1fr);
+}
+
+.ty-ocean-shell .ocean-glass-console.has-rail {
+  grid-template-columns: 13.2rem minmax(0, 1fr) minmax(17rem, 21rem);
+}
+
+.ty-ocean-shell .ocean-glass-nav {
+  position: relative;
+  z-index: 4;
+  align-self: stretch;
+  overflow: auto;
+}
+
+.ty-ocean-shell .ty-ocean-work {
+  overflow: auto !important;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.ty-ocean-shell .ty-ocean-rail {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* Siparişler — amber lobby palette inside Ocean Glass chrome */
+.ocean-glass.is-siparisler {
+  --og-text: #f5efe5;
+  --og-muted: #c9bba8;
+  --og-cyan: #67e3eb;
+  --og-amber: #ffb64d;
+  --og-mint: #3dffc5;
+}
+
+.ocean-glass.is-siparisler .ocean-glass-console {
+  background: linear-gradient(180deg, rgb(10 18 24 / 0.92), rgb(8 14 20 / 0.96));
+}
+
+.ocean-glass.is-siparisler .ty-scene-nav.is-hud .ty-nav-row.is-active {
+  color: #ffe7c2;
+  background: rgb(28 18 8 / 0.82);
+  border-color: #ffb64d;
+  box-shadow:
+    inset 0 1px 0 rgb(255 214 150 / 0.35),
+    0 0 0 1px #ffb64d,
+    0 0 22px rgb(255 182 77 / 0.48);
+  animation: none;
+}
+
+.siparis-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.2rem 0 0.55rem;
+}
+
+.siparis-list {
+  display: grid;
+  gap: 0.55rem;
+  padding-bottom: 1rem;
+}
+
+.siparis-row {
+  display: grid;
+  grid-template-columns: 4.25rem minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  align-items: start;
+  padding: 0.7rem 0.8rem;
+  border-radius: 16px;
+  border: 1px solid rgb(255 182 77 / 0.22);
+  background: rgb(8 16 22 / 0.78);
+  cursor: pointer;
+}
+
+.siparis-row.is-selected {
+  border-color: rgb(103 227 235 / 0.55);
+  box-shadow: inset 0 0 0 1px rgb(103 227 235 / 0.35);
+}
+
+.siparis-row.is-ready {
+  border-color: rgb(61 255 197 / 0.55);
+  background: linear-gradient(180deg, rgb(10 55 42 / 0.88), rgb(8 36 30 / 0.92));
+  box-shadow:
+    inset 0 0 0 1px rgb(61 255 197 / 0.35),
+    0 0 18px rgb(61 255 197 / 0.18);
+}
+
+.siparis-row.is-urgent:not(.is-ready) {
+  border-color: rgb(255 120 110 / 0.45);
+}
+
+.siparis-product {
+  margin: 0;
+  color: var(--og-text);
+  font-weight: 750;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.siparis-meta {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: end;
+  text-align: right;
+  color: var(--og-muted);
+  font-size: 0.82rem;
+}
+
+/* Barkod — keep station desk styling inside shared shell */
+.ocean-glass.is-barkod .ocean-glass-console {
+  background: linear-gradient(180deg, rgb(6 28 34 / 0.9), rgb(4 20 26 / 0.96));
+}
+
+.ocean-glass.is-barkod .ty-ocean-work {
+  padding: 0.15rem 0.2rem 0.75rem;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+}
+
+/* station-page was absolute+hidden from old station-shell layout — clips Yeniden bas / manuel */
+.ocean-glass.is-barkod .station-page {
+  position: relative !important;
+  inset: auto !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  width: 100%;
+  height: auto !important;
+  min-height: 0;
+  overflow: visible !important;
+}
+
+.ocean-glass.is-barkod .station-desk {
+  height: auto !important;
+  min-height: min(100%, 40rem);
+  overflow: visible;
+}
+
+.ocean-glass.is-barkod .station-board {
+  flex: 0 1 auto;
+  max-height: none;
+}
+
+.ocean-glass.is-barkod .station-manual-card {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  margin-top: 0.35rem;
+  margin-bottom: 0.25rem;
+}
+
+@media (max-width: 980px) {
+  .admin-shell:has(.ty-ocean-shell) {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .admin-shell:has(.ty-ocean-shell) #ana-icerik,
+  .admin-shell:has(.ty-ocean-shell) .admin-stage,
+  .admin-shell:has(.ty-ocean-shell) .admin-body-grid,
+  .admin-shell:has(.ty-ocean-shell) .admin-body-grid > .min-w-0 {
+    display: block;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .ty-ocean-shell.ocean-glass {
+    height: auto !important;
+    min-height: 36rem !important;
+  }
+}

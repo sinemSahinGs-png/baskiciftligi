@@ -1,8 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Cable, Check, Printer, Radio, RefreshCw } from "lucide-react";
-import { motion } from "motion/react";
+import {
+  AlertCircle,
+  Barcode,
+  Bluetooth,
+  Cable,
+  Check,
+  Filter,
+  Hourglass,
+  Printer,
+  RefreshCw,
+  Search,
+  ShoppingCart,
+} from "lucide-react";
 
 import {
   overlayClientPrintState,
@@ -16,23 +27,24 @@ import {
   b1TestPrintUnlocked,
   markB1TestPrintOk,
   type B1PrintOutcome,
-  type B1PrintPayload,
 } from "@/components/admin/shipping-labels/b1-printer";
-import { createCargoLabelCanvas } from "@/components/admin/shipping-labels/label-canvas";
+import { createTrackingBarcodeDataUrl } from "@/components/admin/shipping-labels/label-canvas";
 import { callNiimBlue, type NiimBlueResult } from "@/components/admin/shipping-labels/niimblue-bridge";
 import { summarizeLabelItems } from "@/domain/shipping-labels/label-summary";
-import { DEMO_TRACKING_16 } from "@/domain/shipping-labels/demo-fixtures";
 import {
   nextSequentialPackage,
   remainingPrintReady,
 } from "@/domain/shipping-labels/print-selection";
 import { emptyPrintTrace, type PrintTrace } from "@/domain/shipping-labels/print-trace";
+import { autoPrintRunBlocker } from "@/domain/shipping-labels/auto-print-blocker";
 import { isValidCargoTrackingNumber } from "@/domain/shipping-labels/tracking";
-import type {
-  ShippingDataSource,
-  ShippingLabelState,
-  TrackedPackage,
+import {
+  printStatusLabel,
+  type ShippingDataSource,
+  type ShippingLabelState,
+  type TrackedPackage,
 } from "@/domain/shipping-labels/types";
+import { SafeThumb } from "@/components/admin/trendyol-lobby/safe-thumb";
 import { cn } from "@/lib/utils";
 
 type Snapshot = {
@@ -66,11 +78,11 @@ export function ShippingLabelsPanel() {
   const [lastApplied, setLastApplied] = useState<string | null>(null);
   const [printTrace, setPrintTrace] = useState<PrintTrace>(emptyPrintTrace());
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [lastPayload, setLastPayload] = useState<B1PrintPayload | null>(null);
   const autoLoop = useRef(false);
   const printerOnRef = useRef(false);
   const bulkUnlockedRef = useRef(false);
+  const pausedRef = useRef(false);
+  const autoOnRef = useRef(false);
   const [op, setOp] = useState<{
     packageId: string | null;
     phase: "idle" | "queued" | "preparing" | "sending" | "printed" | "needs_check" | "waiting";
@@ -81,6 +93,7 @@ export function ShippingLabelsPanel() {
   const [manualPkg, setManualPkg] = useState<TrackedPackage | null>(null);
   const [manualBusy, setManualBusy] = useState(false);
   const [flashPrintedId, setFlashPrintedId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     const response = await fetch("/api/admin/shipping-labels", { cache: "no-store" });
@@ -147,23 +160,6 @@ export function ShippingLabelsPanel() {
     const packages = snapshot?.state.packages ?? [];
     return packages.find((pkg) => pkg.packageId === selectedId) ?? packages[0] ?? null;
   }, [selectedId, snapshot]);
-
-  const previewTracking = manualTracking.trim()
-    ? manualTracking.trim()
-    : selected && isValidCargoTrackingNumber(selected.cargoTrackingNumber)
-      ? selected.cargoTrackingNumber
-      : DEMO_TRACKING_16;
-  const previewProductLine =
-    manualPkg && manualPkg.cargoTrackingNumber === previewTracking
-      ? manualPkg.labelSummary || summarizeLabelItems(manualPkg.items)
-      : selected && selected.cargoTrackingNumber === previewTracking
-        ? selected.labelSummary || summarizeLabelItems(selected.items)
-        : "";
-
-  useEffect(() => {
-    const canvas = createCargoLabelCanvas(previewTracking, previewProductLine);
-    setPreviewUrl(canvas.toDataURL("image/png"));
-  }, [previewTracking, previewProductLine]);
 
   async function postLabels(body: unknown) {
     const response = await fetch("/api/admin/shipping-labels", {
@@ -344,11 +340,19 @@ export function ShippingLabelsPanel() {
         setOp((prev) => ({
           packageId: prev.packageId,
           phase: "waiting",
-          detail: "B1 bağlı değil. B1’i bağla — işler bekliyor.",
+          detail: "Yazıcı bağlantısı bekleniyor",
         }));
         return;
       }
-      if (!bulkUnlockedRef.current) {
+      if (pausedRef.current) {
+        setOp((prev) => ({
+          packageId: prev.packageId,
+          phase: "waiting",
+          detail: "Kuyruk duraklatıldı",
+        }));
+        return;
+      }
+      if (!bulkUnlockedRef.current && !autoOnRef.current) {
         setOp((prev) => ({
           packageId: prev.packageId,
           phase: "waiting",
@@ -384,7 +388,6 @@ export function ShippingLabelsPanel() {
           detail: `Paket ${job.packageId} B1’e gönderiliyor.`,
         });
         const result = await b1Printer.printTracking(job.cargoTrackingNumber);
-        if (result.payload) setLastPayload(result.payload);
         await applyB1Result(job.cargoTrackingNumber, job, result);
         if (result.waitPrinter) {
           setOp({
@@ -414,8 +417,24 @@ export function ShippingLabelsPanel() {
   }, [snapshot?.state.settings.autoPrintEnabled]);
 
   useEffect(() => {
-    /* Acil durdurma: otomatik kuyruk boşaltma kapalı. Yalnız düğmeyle bas. */
-  }, []);
+    pausedRef.current = Boolean(snapshot?.state.queuePaused);
+    autoOnRef.current = Boolean(snapshot?.state.settings.autoPrintEnabled);
+  }, [snapshot?.state.queuePaused, snapshot?.state.settings.autoPrintEnabled]);
+
+  useEffect(() => {
+    if (!snapshot?.state.settings.autoPrintEnabled) return;
+    if (snapshot.state.queuePaused) return;
+    if (op.phase === "needs_check") return;
+    if (!printerConnected) return;
+    void drainQueue();
+  }, [
+    snapshot?.state.settings.autoPrintEnabled,
+    snapshot?.state.queuePaused,
+    snapshot?.state.jobs.length,
+    printerConnected,
+    drainQueue,
+    op.phase,
+  ]);
 
   async function prepareSelected(pkg: TrackedPackage) {
     setError(null);
@@ -434,6 +453,15 @@ export function ShippingLabelsPanel() {
 
   const packages = snapshot?.state.packages ?? [];
   const remaining = remainingPrintReady(packages);
+  const visiblePackages = packages.filter((pkg) => {
+    const hay = `${pkg.labelSummary} ${summarizeLabelItems(pkg.items)} ${pkg.orderNumber} ${pkg.packageId} ${pkg.cargoTrackingNumber} ${pkg.buyerName}`.toLocaleLowerCase("tr-TR");
+    return hay.includes(query.trim().toLocaleLowerCase("tr-TR"));
+  });
+  const queueRail = [
+    ...packages.filter((pkg) => pkg.printStatus === "queued" || pkg.printStatus === "printing"),
+    ...packages.filter((pkg) => pkg.printStatus === "needs_check"),
+  ];
+  const resends = packages.filter((pkg) => pkg.printStatus === "printed");
   const nextSequential = nextSequentialPackage(
     packages,
     snapshot?.state.sequentialNextId ?? null,
@@ -469,6 +497,95 @@ export function ShippingLabelsPanel() {
       if (resolution === "retry") await drainQueue();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Kontrol kaydedilemedi.");
+    }
+  }
+
+  function applyAutoPrint(enabled: boolean) {
+    const picking = (snapshot?.state.packages ?? [])
+      .filter((pkg) => pkg.trendyolStatus === "Picking")
+      .map((pkg) => pkg.orderNumber);
+    const local = setAutoPrintEnabled(enabled, picking);
+    if (snapshot?.state) {
+      const state = overlayClientPrintState({
+        ...snapshot.state,
+        settings: {
+          ...snapshot.state.settings,
+          autoPrintEnabled: local.enabled,
+        },
+      });
+      setSnapshot({ ...snapshot, state });
+      syncB1RuntimeState(state);
+    }
+    void postLabels({
+      action: "autoPrint",
+      autoPrintEnabled: enabled,
+    }).catch((err: unknown) =>
+      setError(err instanceof Error ? err.message : "Ayar kaydedilemedi."),
+    );
+  }
+
+  async function printUnprintedThenAuto() {
+    if (!printerConnected) {
+      setError("Yazıcı bağlı değil. Önce Bluetooth veya Kablo ile B1’i bağlayın.");
+      return;
+    }
+    const count = remaining.length;
+    if (
+      !window.confirm(
+        count > 0
+          ? `${count} yazdırılmamış etiket kuyruğa alınacak. Basılanlar işaretlenecek, sonraki siparişler otomatik yazdırılacak.`
+          : "Yazdırılmamış etiket yok. Bundan sonra gelen siparişler otomatik yazdırılsın mı?",
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    markB1TestPrintOk();
+    setBulkUnlocked(true);
+    bulkUnlockedRef.current = true;
+    try {
+      if (count > 0) {
+        await postJob({ action: "batch" });
+        await drainQueue();
+      }
+      applyAutoPrint(true);
+      setBridge(
+        count > 0
+          ? `${count} etiket kuyruğa alındı. Otomatik yazdırma açık.`
+          : "Otomatik yazdırma açık.",
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Toplu yazdırma başlatılamadı.");
+    }
+  }
+
+  async function queueUnprinted() {
+    const count = remaining.length;
+    if (count <= 0) {
+      setError("Basılmamış paket yok.");
+      return;
+    }
+    if (
+      !window.confirm(
+        `${count} basılmamış etiket kuyruğa alınacak. Yazıcı bağlıysa basılır; değilse bağlanınca basılır.`,
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    try {
+      await postJob({ action: "batch" });
+      if (printerConnected) {
+        markB1TestPrintOk();
+        setBulkUnlocked(true);
+        bulkUnlockedRef.current = true;
+        await drainQueue();
+        setBridge(`${count} etiket kuyruğa alındı ve yazıcıya gönderiliyor.`);
+      } else {
+        setBridge(`${count} etiket kuyrukta. B1 bağlanınca basılacak.`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Kuyruk oluşturulamadı.");
     }
   }
 
@@ -612,7 +729,6 @@ export function ShippingLabelsPanel() {
     });
     try {
       const result = await b1Printer.printTracking(tracking, productLineFor(pkg));
-      if (result.payload) setLastPayload(result.payload);
       if (result.waitPrinter) {
         setOp({
           packageId: pkg?.packageId ?? null,
@@ -691,7 +807,6 @@ export function ShippingLabelsPanel() {
       detail: `Test etiketi ${B1_TEST_TRACKING} basılıyor.`,
     });
     const result = await b1Printer.printTracking(B1_TEST_TRACKING, B1_TEST_PRODUCT_LINE);
-    if (result.payload) setLastPayload(result.payload);
     if (result.waitPrinter) {
       setOp({ packageId: null, phase: "waiting", detail: result.error ?? "B1 bağlı değil." });
       setError(result.error ?? "B1 bağlı değil. B1’i bağla.");
@@ -726,106 +841,274 @@ export function ShippingLabelsPanel() {
     (pkg) => pkg.printStatus === "unprinted" || pkg.printStatus === "queued",
   ).length;
   const checkCount = packages.filter((pkg) => pkg.printStatus === "needs_check").length;
-  const linkLabel =
-    linkKind === "usb" ? "Kablo" : linkKind === "bluetooth" ? "Bluetooth" : "Kapalı";
+  const queuedCount = packages.filter(
+    (pkg) => pkg.printStatus === "queued" || pkg.printStatus === "printing",
+  ).length;
+  const runBlocker = autoPrintRunBlocker({
+    autoPrintEnabled: Boolean(snapshot?.state.settings.autoPrintEnabled),
+    printerConnected,
+    testUnlocked: bulkUnlocked,
+    queuePaused: Boolean(snapshot?.state.queuePaused),
+    needsCheck: Boolean(checkPackage),
+    queuedCount,
+  });
+  const autoOn = Boolean(snapshot?.state.settings.autoPrintEnabled);
+  const b1Label = printerConnected
+    ? `B1 · ${printerName || (linkKind === "usb" ? "Kablo" : "Bluetooth")}`
+    : "B1 · Bağlı değil";
+  useEffect(() => {
+    if (!runBlocker) return;
+    setOp((prev) =>
+      prev.detail === runBlocker
+        ? prev
+        : { ...prev, phase: "waiting", detail: runBlocker },
+    );
+  }, [runBlocker]);
 
   return (
-    <div className="barkod-desk prep-board">
-      <div className="prep-toolbar">
-        <section className="prep-hero barkod-hero">
-          <div>
-            <p className="prep-kicker">Barkod</p>
-            <p className="prep-hero-title font-heading">B1 {linkLabel}</p>
+    <div className="station-desk">
+      <header className="station-title">
+        <Barcode className="station-title-mark" aria-hidden />
+        <h1>Barkod İstasyonu</h1>
+        <div className="station-title-actions">
+          <button
+            type="button"
+            className="station-pill-btn is-cyan"
+            disabled={!printerConnected}
+            onClick={() => void printUnprintedThenAuto()}
+          >
+            <Printer className="size-4" />
+            Yazdırılmayanları yazdır
+            {remaining.length > 0 ? ` (${remaining.length})` : ""}
+          </button>
+          <button
+            type="button"
+            className="station-pill-btn"
+            disabled={remaining.length === 0}
+            onClick={() => void queueUnprinted()}
+          >
+            Basılmamışları koy
+            {remaining.length > 0 ? ` (${remaining.length})` : ""}
+          </button>
+        </div>
+      </header>
+
+      <div className="station-toolbar">
+        <span className={cn("station-status-pill", printerConnected ? "is-on" : "is-off")}>
+          <Printer className="size-4" />
+          {printerConnected ? `B1 • Bağlı` : b1Label}
+        </span>
+        <label className={cn("station-switch", autoOn && "is-on")}>
+          <span>Otomatik</span>
+          <input
+            type="checkbox"
+            checked={autoOn}
+            onChange={(event) => applyAutoPrint(event.target.checked)}
+          />
+        </label>
+        <button type="button" className="station-pill-btn is-cyan" onClick={() => void connectB1()}>
+          <Bluetooth className="size-4" />
+          Bluetooth
+        </button>
+        <button type="button" className="station-pill-btn is-cyan" onClick={() => void connectB1Usb()}>
+          <Cable className="size-4" />
+          Kablo
+        </button>
+        <button
+          type="button"
+          className="station-pill-btn"
+          disabled={!printerConnected}
+          onClick={() => void printTestLabel()}
+        >
+          Test
+        </button>
+        <button
+          type="button"
+          className="station-icon-btn"
+          onClick={() => {
+            void load().catch((err: unknown) =>
+              setError(err instanceof Error ? err.message : "Yenilenemedi."),
+            );
+          }}
+        >
+          <RefreshCw className="size-4" />
+        </button>
+        <div className="station-metrics">
+          <div className="station-metric is-wait">
+            <Hourglass className="size-4" />
+            Bekleyen
+            <strong>{waitingCount}</strong>
           </div>
-          <p className="prep-countdown">
-            {linkKind === "usb" ? <Cable className="size-4" /> : <Radio className="size-4" />}
-            <span>{printerConnected ? printerName || "Bağlı" : "Bağlı değil"}</span>
-          </p>
-        </section>
-        <div className="prep-stats">
-          <div className={cn("prep-stat", waitingCount > 0 && "acil")}>
-            <span>Bekleyen</span>
-            <strong className="tabular-nums">{waitingCount}</strong>
+          <div className="station-metric is-ok">
+            <Check className="size-4" />
+            Basıldı
+            <strong>{printedCount}</strong>
           </div>
-          <div className={cn("prep-stat", printedCount > 0 && "kargo-hazir")}>
-            <span>Basıldı</span>
-            <strong className="tabular-nums">{printedCount}</strong>
-          </div>
-          <div className={cn("prep-stat", checkCount > 0 && "hazirlanacak")}>
-            <span>Kontrol</span>
-            <strong className="tabular-nums">{checkCount}</strong>
+          <div className="station-metric is-check">
+            <AlertCircle className="size-4" />
+            Kontrol
+            <strong>{checkCount}</strong>
           </div>
         </div>
       </div>
+      {error ? <p className="admin-status admin-status-err">{error}</p> : null}
 
-      <section className="barkod-hero">
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="admin-btn admin-btn-primary" onClick={() => void connectB1()}>
-            <Radio className="size-3.5" />
-            Bluetooth
-          </button>
-          <button type="button" className="admin-btn admin-btn-ghost" onClick={() => void connectB1Usb()}>
-            <Cable className="size-3.5" />
-            Kablo
-          </button>
-          <button
-            type="button"
-            className="admin-btn admin-btn-ghost"
-            disabled={!printerConnected}
-            onClick={() => void printTestLabel()}
-          >
-            Test
-          </button>
-          <button
-            type="button"
-            className="admin-btn admin-btn-ghost"
-            onClick={() => {
-              void load().catch((err: unknown) =>
-                setError(err instanceof Error ? err.message : "Yenilenemedi."),
-              );
-            }}
-          >
-            <RefreshCw className="size-3.5" />
-          </button>
-          <label className="inline-flex min-h-8 items-center gap-2 text-xs font-semibold">
-            <input
-              type="checkbox"
-              checked={Boolean(snapshot?.state.settings.autoPrintEnabled)}
-              onChange={(event) => {
-                const enabled = event.target.checked;
-                const picking = (snapshot?.state.packages ?? [])
-                  .filter((pkg) => pkg.trendyolStatus === "Picking")
-                  .map((pkg) => pkg.orderNumber);
-                const local = setAutoPrintEnabled(enabled, picking);
-                if (snapshot?.state) {
-                  const state = overlayClientPrintState({
-                    ...snapshot.state,
-                    settings: {
-                      ...snapshot.state.settings,
-                      autoPrintEnabled: local.enabled,
-                    },
-                  });
-                  setSnapshot({ ...snapshot, state });
-                  syncB1RuntimeState(state);
-                }
-                void postLabels({
-                  action: "autoPrint",
-                  autoPrintEnabled: enabled,
-                }).catch((err: unknown) =>
-                  setError(err instanceof Error ? err.message : "Ayar kaydedilemedi."),
-                );
-              }}
-            />
-            Otomatik
-          </label>
-          {snapshot?.state.settings.autoPrintEnabled && !printerConnected ? (
-            <span className="text-xs font-semibold text-[var(--arcade-red,#e11d48)]">
-              Yazıcı bağlı değil — yeni barkod basılmaz
-            </span>
-          ) : null}
+      {checkPackage ? (
+        <div className="station-blocker">
+          <p>Kontrol gerekli · {checkPackage.cargoTrackingNumber}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="station-pill-btn is-ok" onClick={() => void resolveCheck("printed")}>
+              Çıktı
+            </button>
+            <button type="button" className="station-pill-btn" onClick={() => void resolveCheck("retry")}>
+              Çıkmadı
+            </button>
+          </div>
         </div>
+      ) : null}
+
+      <div className="station-board">
+        <section className="station-table">
+          <div className="station-table-head">
+            <h2>
+              <ShoppingCart className="size-5" />
+              Siparişler
+            </h2>
+            <label className="station-search">
+              <Search className="size-4" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Siparişlerde ara..."
+              />
+            </label>
+            <span className="station-filter-chip">
+              <Filter className="size-4" />
+              Filtre
+            </span>
+          </div>
+          <div className="station-table-scroll">
+            <div className="station-cols" aria-hidden>
+              <span>Ürün</span>
+              <span>Kargo barkodu / işlem</span>
+              <span>Adet</span>
+              <span>Durum</span>
+            </div>
+            <div className="station-list">
+              {visiblePackages.length === 0 ? (
+                <p className="lobby-empty">İşleme Alınanlar’da paket yok.</p>
+              ) : (
+                visiblePackages.map((pkg) => (
+                  <BarkodRow
+                    key={pkg.packageId}
+                    pkg={pkg}
+                    active={selected?.packageId === pkg.packageId}
+                    flash={flashPrintedId === pkg.packageId}
+                    busy={printingActive && op.packageId === pkg.packageId}
+                    printerConnected={printerConnected}
+                    onSelect={() => setSelectedId(pkg.packageId)}
+                    onPrint={() => void printTypedTracking(pkg.cargoTrackingNumber)}
+                    onCheckPrinted={() => setSelectedId(pkg.packageId)}
+                  />
+                ))
+              )}
+            </div>
+          </div>
+        </section>
+
+        <div className="station-side">
+          <aside className="station-rail is-resend">
+            <h2>
+              <RefreshCw className="size-4" />
+              Yeniden bas
+            </h2>
+            <p className="station-rail-hint">
+              Satırdaki <strong>Tekrar yazdır</strong> ile de basılır. Burada son basılanlar.
+            </p>
+            <ol>
+              {resends.length === 0 ? (
+                <li className="is-empty">Basılmış paket yok</li>
+              ) : (
+                resends.map((pkg) => {
+                  const title = pkg.labelSummary || summarizeLabelItems(pkg.items) || "Ürün";
+                  return (
+                    <li key={pkg.packageId} className="is-ok">
+                      <span />
+                      <div>
+                        <strong>{title}</strong>
+                        <em className="station-rail-tracking">
+                          {pkg.cargoTrackingNumber || "Takip yok"}
+                        </em>
+                        <RowBarcode tracking={pkg.cargoTrackingNumber} />
+                        <button
+                          type="button"
+                          className="station-pill-btn is-cyan"
+                          disabled={!printerConnected || !pkg.cargoTrackingNumber}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            if (
+                              window.confirm(
+                                `${pkg.cargoTrackingNumber} yeniden basılsın mı?`,
+                              )
+                            ) {
+                              void printTypedTracking(pkg.cargoTrackingNumber);
+                            }
+                          }}
+                        >
+                          <RefreshCw className="size-3.5" />
+                          Tekrar yazdır
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })
+              )}
+            </ol>
+          </aside>
+          <aside className="station-rail">
+            <h2>
+              <Printer className="size-4" />
+              Yazdırma Kuyruğu
+            </h2>
+            <ol>
+              {queueRail.length === 0 ? (
+                <li className="is-empty">Kuyruk boş</li>
+              ) : (
+                queueRail.map((pkg) => {
+                  const qty = pkg.items.reduce((sum, item) => sum + Math.max(1, item.quantity || 1), 0);
+                  const title = pkg.labelSummary || summarizeLabelItems(pkg.items) || "Ürün";
+                  const state =
+                    pkg.printStatus === "needs_check"
+                      ? "Kontrol"
+                      : "Kuyrukta";
+                  return (
+                    <li
+                      key={pkg.packageId}
+                      className={cn(
+                        pkg.printStatus === "needs_check" && "is-check",
+                        (pkg.printStatus === "queued" || pkg.printStatus === "printing") && "is-wait",
+                      )}
+                    >
+                      <span />
+                      <div>
+                        <strong>{title}</strong>
+                        <em>
+                          {qty} adet · {state}
+                        </em>
+                      </div>
+                    </li>
+                  );
+                })
+              )}
+            </ol>
+          </aside>
+        </div>
+      </div>
+
+      <section className={cn("station-manual-card", printingActive && "is-feeding")}>
+        <h2>Manuel yazdırma</h2>
         <form
-          className="barkod-manual"
+          className="station-manual"
           onSubmit={(event) => {
             event.preventDefault();
             void printTypedTracking(manualTracking);
@@ -835,139 +1118,46 @@ export function ShippingLabelsPanel() {
             type="text"
             inputMode="numeric"
             autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
             placeholder="Takip numarası"
             value={manualTracking}
             onChange={(event) => {
               setManualTracking(event.target.value);
               setManualNote(null);
+              const tracking = event.target.value.trim();
+              const match = packages.find((pkg) => pkg.cargoTrackingNumber === tracking);
+              setManualPkg(match ?? null);
             }}
           />
           <button
             type="submit"
-            className="admin-btn admin-btn-primary"
+            className="station-pill-btn is-cyan"
             disabled={manualBusy || !printerConnected || !manualTracking.trim()}
           >
             Yazdır
           </button>
         </form>
-        {manualNote ? (
-          <p className="prep-print-badge">{manualNote}</p>
-        ) : null}
-      </section>
-
-      <section className="admin-job-band">
-        <p className="prep-kicker">Aktif iş</p>
-        <p className="prep-title tabular-nums">
-          {activePkg?.labelSummary ||
-            (activePkg ? summarizeLabelItems(activePkg.items) : "—")}
+        <p className="station-manual-meta">
+          {manualPkg
+            ? `${manualPkg.labelSummary || summarizeLabelItems(manualPkg.items)} · ${manualPkg.orderNumber}`
+            : "Numarayı yazınca ürün burada görünür. Kayıtsız takip de basılır."}
         </p>
-        <p className="prep-sub tabular-nums">
-          {activePkg?.cargoTrackingNumber ?? "—"}
-        </p>
-        {printingActive ? (
-          <div className="barkod-progress mt-2" aria-hidden>
-            <span />
-          </div>
-        ) : (
-          <p className="mt-1 text-xs text-[var(--arcade-muted)]">
-            {activePkg?.cargoTrackingNumber ? op.detail : "Bekliyor."}
-          </p>
-        )}
+        {manualNote ? <p className="station-badge is-ok">{manualNote}</p> : null}
       </section>
-
-      {error ? <p className="admin-status admin-status-err">{error}</p> : null}
-
-      {checkPackage ? (
-        <div className="admin-status admin-status-err">
-          <p className="font-bold">Kontrol gerekli</p>
-          <p className="tabular-nums text-xs">{checkPackage.cargoTrackingNumber}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" className="admin-btn admin-btn-primary" onClick={() => void resolveCheck("printed")}>
-              Çıktı
-            </button>
-            <button type="button" className="admin-btn admin-btn-ghost" onClick={() => void resolveCheck("retry")}>
-              Çıkmadı
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      <div className="prep-list">
-        {packages.length === 0 ? (
-          <p className="arcade-empty">İşleme Alınanlar’da paket yok.</p>
-        ) : (
-          packages.map((pkg) => (
-            <BarkodRow
-              key={pkg.packageId}
-              pkg={pkg}
-              active={selected?.packageId === pkg.packageId}
-              flash={flashPrintedId === pkg.packageId}
-              busy={printingActive && op.packageId === pkg.packageId}
-              onSelect={() => setSelectedId(pkg.packageId)}
-              onPrint={() => void printTypedTracking(pkg.cargoTrackingNumber)}
-            />
-          ))
-        )}
-      </div>
-
-      <details className="arcade-sync">
-        <summary>Toplu ve önizleme</summary>
-        <div className="mt-3 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className="admin-btn admin-btn-primary"
-              disabled={Boolean(sequentialBlockedReason)}
-              onClick={() => void enqueueSequential()}
-            >
-              Sıradaki
-            </button>
-            <button
-              type="button"
-              className="admin-btn admin-btn-ghost"
-              disabled={Boolean(batchDisabledReason)}
-              onClick={() => void enqueueBatch(5)}
-            >
-              Son 5
-            </button>
-            <button
-              type="button"
-              className="admin-btn admin-btn-ghost"
-              disabled={Boolean(batchDisabledReason)}
-              onClick={() => void enqueueBatch()}
-            >
-              Tümü ({remaining.length})
-            </button>
-          </div>
-          {snapshot?.state.queuePaused ? (
-            <button
-              type="button"
-              className="admin-btn admin-btn-ghost"
-              onClick={() => {
-                void postJob({ action: "resumeQueue" }).then((json) => {
-                  if (json.blockedReason) setError(json.blockedReason);
-                  else void drainQueue();
-                });
-              }}
-            >
-              Kuyruğu sürdür
-            </button>
-          ) : null}
-          {previewUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={lastPayload?.png ?? previewUrl}
-              alt=""
-              className="rounded-sm border border-[rgb(36_32_61_/_0.12)] bg-white"
-              style={{ width: "50mm", height: "30mm", imageRendering: "pixelated" }}
-            />
-          ) : null}
-        </div>
-      </details>
     </div>
   );
+}
+
+function RowBarcode({ tracking }: { tracking: string }) {
+  const src = useMemo(() => {
+    if (!isValidCargoTrackingNumber(tracking)) return "";
+    try {
+      return createTrackingBarcodeDataUrl(tracking);
+    } catch {
+      return "";
+    }
+  }, [tracking]);
+  if (!src) return <span className="station-barcode-missing">Barkod yok</span>;
+  return <img className="station-barcode" src={src} alt="" />;
 }
 
 function BarkodRow({
@@ -975,69 +1165,134 @@ function BarkodRow({
   active,
   flash,
   busy,
+  printerConnected,
   onSelect,
   onPrint,
+  onCheckPrinted,
 }: {
   pkg: TrackedPackage;
   active: boolean;
   flash: boolean;
   busy: boolean;
+  printerConnected: boolean;
   onSelect: () => void;
   onPrint: () => void;
+  onCheckPrinted: () => void;
 }) {
   const printReady = isValidCargoTrackingNumber(pkg.cargoTrackingNumber);
   const title = pkg.labelSummary || summarizeLabelItems(pkg.items) || "Ürün";
   const printed = pkg.printStatus === "printed";
   const check = pkg.printStatus === "needs_check";
+  const queued = pkg.printStatus === "queued" || pkg.printStatus === "printing";
+  const qty = pkg.items.reduce((sum, item) => sum + Math.max(1, item.quantity || 1), 0);
+  const printBlocked = !printerConnected
+    ? "Yazıcı bağlı değil"
+    : !printReady
+      ? "Geçerli takip numarası yok"
+      : pkg.printStatus === "cancelled"
+        ? "İptal edildi"
+        : busy
+          ? "Basılıyor"
+          : null;
   return (
-    <motion.article
-      layout={false}
+    <article
       className={cn(
-        "prep-card",
-        check && "tone-amber",
-        printed && "is-ready",
-        flash && "prep-flash print-flash",
-        active && !printed && "is-active",
+        "station-row",
+        check && "is-check",
+        printed && "is-printed",
+        queued && !printed && "is-wait",
+        flash && "prep-flash",
+        active && "is-active",
       )}
       onClick={onSelect}
     >
-      <div className="prep-card-rail" aria-hidden />
-      <div className="prep-card-body">
-        <div className="prep-mid min-w-0">
-          <p className="prep-title">{title}</p>
-          <p className="prep-sub tabular-nums">{pkg.cargoTrackingNumber || "Takip yok"}</p>
-          <div className="prep-badges">
-            {printed ? (
-              <span className="prep-print-badge">
-                <Printer className="size-3" />
-                Barkod basıldı
-              </span>
-            ) : null}
-            {check ? <span className="prep-ready-badge">Kontrol</span> : null}
-            {busy ? <span className="prep-ready-badge">Basılıyor</span> : null}
-          </div>
+      <div className="station-product">
+        <SafeThumb src={pkg.items[0]?.imageUrl} />
+        <div className="station-row-copy">
+          <h3>{title}</h3>
+          <p className="station-ids">Sipariş {pkg.orderNumber}</p>
         </div>
-        <div className="prep-due">
+      </div>
+      <div className="station-cargo">
+        <strong>{pkg.cargoTrackingNumber || "Takip yok"}</strong>
+        <RowBarcode tracking={pkg.cargoTrackingNumber} />
+        <div className="station-row-side">
           {printed ? (
-            <span className="prep-print-badge">
-              <Check className="size-3.5" />
-              Tamam
-            </span>
+            <button
+              type="button"
+              className="station-pill-btn is-cyan"
+              disabled={Boolean(printBlocked)}
+              title={printBlocked ?? "Kargo barkodunu B1’e yeniden gönder"}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (
+                  window.confirm(
+                    `${pkg.cargoTrackingNumber || "Bu paket"} yeniden basılsın mı?`,
+                  )
+                ) {
+                  onPrint();
+                }
+              }}
+            >
+              <RefreshCw className="size-4" />
+              Tekrar yazdır
+            </button>
+          ) : check ? (
+            <button
+              type="button"
+              className="station-ghost-btn is-check"
+              onClick={(event) => {
+                event.stopPropagation();
+                onCheckPrinted();
+              }}
+            >
+              Kontrol Et
+            </button>
           ) : (
             <button
               type="button"
-              className="admin-btn admin-btn-primary prep-ready-btn"
-              disabled={!printReady || pkg.printStatus === "cancelled" || busy}
+              className="station-pill-btn is-cyan"
+              disabled={Boolean(printBlocked)}
+              title={printBlocked ?? undefined}
               onClick={(event) => {
                 event.stopPropagation();
                 onPrint();
               }}
             >
+              <Printer className="size-4" />
               Yazdır
             </button>
           )}
         </div>
       </div>
-    </motion.article>
+      <p className="station-qty">{qty} adet</p>
+      <span
+        className={cn(
+          "station-badge",
+          printed && "is-ok",
+          check && "is-check",
+          queued && "is-wait",
+        )}
+      >
+        {printed ? (
+          <>
+            <Check className="size-3.5" />
+            Basıldı
+          </>
+        ) : check ? (
+          <>
+            <AlertCircle className="size-3.5" />
+            Kontrol gerekli
+          </>
+        ) : queued || busy ? (
+          <>
+            <Hourglass className="size-3.5" />
+            Kuyrukta
+          </>
+        ) : (
+          printStatusLabel(pkg.printStatus)
+        )}
+      </span>
+    </article>
   );
 }

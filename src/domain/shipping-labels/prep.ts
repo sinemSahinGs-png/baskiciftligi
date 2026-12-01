@@ -30,6 +30,10 @@ export type PrepPackage = {
   orderDate: string;
   lastDispatchAt: string | null;
   origin: "trendyol" | "demo";
+  buyerName: string;
+  invoiceStatus?: string | null;
+  invoiceLink?: string | null;
+  totalPriceTry?: number | null;
 };
 
 export type PrepCard = PrepPackage & {
