@@ -9,6 +9,7 @@ import {
   ChartNoAxesCombined,
   CircleDot,
   GalleryVerticalEnd,
+  MessageSquareText,
   Package,
   Printer,
   ShoppingBag,
@@ -33,6 +34,7 @@ const primaryRows: readonly NavRow[] = [
   { href: "/admin/trendyol/paketleme", label: "Paketleme", icon: Boxes, primary: true },
   { href: "/admin/siparisler-etiket", label: "Barkod", icon: Printer, primary: true },
   { href: "/admin/trendyol/stok", label: "Stok", icon: Warehouse, primary: true },
+  { href: "/admin/trendyol/yorumlar", label: "Yorumlar", icon: MessageSquareText, primary: true },
   { href: "/admin/trendyol/muhasebe", label: "Muhasebe", icon: Calculator, primary: true },
 ];
 

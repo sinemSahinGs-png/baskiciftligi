@@ -1,0 +1,288 @@
+.ocean-glass.is-yorumlar .yorumlar-panel {
+  display: grid;
+  gap: 0.85rem;
+  padding: 0.35rem 0.2rem 1.4rem;
+}
+
+.yorumlar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.yorumlar-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0 0.25rem;
+  color: var(--og-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.yorumlar-kicker-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.yorumlar-head h1 {
+  margin: 0;
+  font-size: clamp(1.45rem, 2vw, 1.9rem);
+  letter-spacing: -0.02em;
+}
+
+.yorumlar-lead {
+  max-width: 42rem;
+  margin: 0.35rem 0 0;
+  color: var(--og-muted);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.yorumlar-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.4rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--og-accent-rgb) / 0.28);
+  background: rgb(var(--og-deep-rgb) / 0.7);
+  color: inherit;
+  font-weight: 700;
+}
+
+.yorumlar-refresh svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.yorumlar-refresh svg.is-spin {
+  animation: yorumlar-spin 0.9s linear infinite;
+}
+
+@keyframes yorumlar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.yorumlar-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.yorumlar-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.35rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--og-accent-rgb) / 0.2);
+  background: rgb(var(--og-deep-rgb) / 0.65);
+  color: var(--og-muted);
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.yorumlar-tab.is-active {
+  color: #1a1208;
+  background: linear-gradient(180deg, #ffd39a, #ff9f4a);
+  border-color: #ffe0b0;
+}
+
+.yorumlar-badge {
+  min-width: 1.35rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.18);
+  font-size: 0.75rem;
+}
+
+.yorumlar-error,
+.yorumlar-ok,
+.yorumlar-note,
+.yorumlar-muted,
+.yorumlar-foot {
+  margin: 0;
+  color: var(--og-muted);
+  font-size: 0.88rem;
+}
+
+.yorumlar-error {
+  color: #ffb4a8;
+}
+
+.yorumlar-ok {
+  color: #9dffc4;
+}
+
+.yorumlar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.yorumlar-card {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 0.85rem;
+  padding: 0.85rem;
+  border-radius: 1rem;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  background: rgb(var(--og-deep-rgb) / 0.55);
+}
+
+.yorumlar-card.is-waiting {
+  border-color: rgb(255 180 90 / 0.45);
+  box-shadow: inset 0 0 0 1px rgb(255 160 60 / 0.12);
+}
+
+.yorumlar-card-media {
+  width: 4.5rem;
+  height: 4.5rem;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: rgb(0 0 0 / 0.25);
+}
+
+.yorumlar-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.yorumlar-media-fallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #3a2a1a, #1a1410);
+}
+
+.yorumlar-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+  margin-bottom: 0.25rem;
+  color: var(--og-muted);
+  font-size: 0.8rem;
+}
+
+.yorumlar-status {
+  display: inline-flex;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  font-weight: 700;
+}
+
+.yorumlar-status.is-waiting_for_answer {
+  color: #1a1208;
+  background: #ffc078;
+  border-color: #ffd9a8;
+}
+
+.yorumlar-product {
+  margin: 0 0 0.25rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: rgb(255 255 255 / 0.82);
+}
+
+.yorumlar-text {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.yorumlar-answer {
+  margin-top: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.75rem;
+  background: rgb(0 0 0 / 0.22);
+}
+
+.yorumlar-answer strong {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--og-muted);
+}
+
+.yorumlar-answer p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.yorumlar-reply {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.yorumlar-reply textarea {
+  width: 100%;
+  min-height: 5rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(0 0 0 / 0.28);
+  color: inherit;
+  resize: vertical;
+}
+
+.yorumlar-reply button {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.4rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  border: 0;
+  background: linear-gradient(180deg, #ffd39a, #ff9f4a);
+  color: #1a1208;
+  font-weight: 800;
+}
+
+.yorumlar-reply button:disabled {
+  opacity: 0.45;
+}
+
+.yorumlar-reply button svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.yorumlar-link {
+  display: inline-block;
+  margin-top: 0.55rem;
+  color: #ffc78a;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+@media (max-width: 720px) {
+  .yorumlar-card {
+    grid-template-columns: 1fr;
+  }
+
+  .yorumlar-card-media {
+    width: 100%;
+    height: 9rem;
+  }
+}
