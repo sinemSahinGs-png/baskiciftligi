@@ -1,15 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, Minus, Plus } from "lucide-react";
+import { AlertTriangle, Check, Clock, Minus, Plus } from "lucide-react";
 
 import { TrendyolSyncPanel } from "@/components/admin/trendyol-sync-panel";
 import { TrendyolWorkspaceNav } from "@/components/admin/trendyol-workspace-nav";
 import {
   bumpDailyCount,
   readDailyTally,
+  subscribeDailyTally,
 } from "@/components/admin/trendyol-lobby/daily-tally-store";
 import { SafeThumb } from "@/components/admin/trendyol-lobby/safe-thumb";
+import { remainingLabel } from "@/domain/shipping-labels/istanbul-clock";
 import { deriveShortProductName } from "@/domain/shipping-labels/label-summary";
 import {
   aggregatePickingVariants,
@@ -20,6 +22,10 @@ import {
   type VariantTallyRow,
 } from "@/domain/shipping-labels/daily-variant-tally";
 import { nextHandoffBadges } from "@/domain/shipping-labels/handoff-urgency";
+import {
+  allocateDailyCountsToPackages,
+  sortPrepCardsByCountReadiness,
+} from "@/domain/shipping-labels/packing-count-allocation";
 import type { PrepCard, PrepLine } from "@/domain/shipping-labels/prep";
 import type { ShippingDataSource } from "@/domain/shipping-labels/types";
 import { packingCoverageLabel } from "@/domain/workshop-stock/logic";
@@ -108,12 +114,31 @@ export function PackingOceanGlass({
   }, []);
 
   useEffect(() => {
-    setCounts(readDailyTally().counts);
+    const sync = () => setCounts(readDailyTally().counts);
+    sync();
+    return subscribeDailyTally(sync);
   }, []);
 
-  const variants = useMemo(
-    () => aggregatePickingVariants(board?.packages ?? []),
-    [board?.packages],
+  const readiness = useMemo(
+    () => allocateDailyCountsToPackages(board?.packages ?? [], counts),
+    [board?.packages, counts],
+  );
+
+  const variants = useMemo(() => {
+    const rows = aggregatePickingVariants(board?.packages ?? []);
+    return [...rows].sort((a, b) => {
+      const aDone = (counts[a.key] ?? 0) >= a.required ? 1 : 0;
+      const bDone = (counts[b.key] ?? 0) >= b.required ? 1 : 0;
+      if (aDone !== bDone) return aDone - bDone;
+      const name = a.name.localeCompare(b.name, "tr");
+      if (name !== 0) return name;
+      return a.key.localeCompare(b.key, "en");
+    });
+  }, [board?.packages, counts]);
+
+  const readyPackages = useMemo(
+    () => sortPrepCardsByCountReadiness(board?.packages ?? [], readiness),
+    [board?.packages, readiness],
   );
 
   const selectedVariant =
@@ -235,7 +260,7 @@ export function PackingOceanGlass({
               </p>
             </header>
             <p className="ocean-glass-note">
-              Bugünkü sayım bu tarayıcıda saklanır. Hedef, kargo hazır olmayan açık paketlerdir.
+              Sayımı artırınca acil siparişler önce yeşile döner. Eksik ürünler üstte, hazırlar altta.
             </p>
             {error ? <p className="ocean-glass-error">{error}</p> : null}
 
@@ -371,6 +396,65 @@ export function PackingOceanGlass({
                 )}
               </div>
             </div>
+
+            <section className="ocean-pack-orders" aria-label="Sipariş hazırlığı">
+              <h2>Sipariş hazırlığı</h2>
+              <p className="ocean-glass-note">
+                Erken kargo öncelikli. Yeşil dolunca Hazır; eksikler üstte kalır.
+              </p>
+              <div className="ocean-pack-order-list">
+                {readyPackages.length === 0 ? (
+                  <p className="ocean-glass-note">Açık paket yok.</p>
+                ) : (
+                  readyPackages.map((pkg) => {
+                    const packReady = readiness.get(pkg.packageId);
+                    const fillPct = Math.round((packReady?.fillRatio ?? 0) * 100);
+                    const countReady = packReady?.status === "ready";
+                    const partial = packReady?.status === "partial";
+                    const title = pkg.items.map((item) => lineTitle(item)).join(" · ");
+                    const due =
+                      pkg.lastDispatchAt && nowMs != null
+                        ? remainingLabel(Date.parse(pkg.lastDispatchAt) - nowMs)
+                        : "Son gönderim yok";
+                    return (
+                      <article
+                        key={pkg.packageId}
+                        className={cn(
+                          "ocean-pack-order",
+                          (pkg.cargoReady || countReady) && "is-ready",
+                          partial && !pkg.cargoReady && "is-partial",
+                          !pkg.cargoReady && !countReady && pkg.tone === "red" && "is-urgent",
+                        )}
+                        style={{
+                          ["--fill" as `--${string}`]: `${pkg.cargoReady ? 100 : fillPct}%`,
+                        }}
+                      >
+                        <span className="ocean-pack-order-fill" aria-hidden />
+                        <div className="ocean-pack-order-copy">
+                          <strong>{title || `Sipariş ${pkg.orderNumber}`}</strong>
+                          <span>
+                            <Clock className="mr-1 inline size-3.5" aria-hidden />
+                            {due}
+                          </span>
+                        </div>
+                        <p className="ocean-pack-order-status">
+                          {pkg.cargoReady || countReady ? (
+                            <>
+                              <Check className="mr-1 inline size-3.5" aria-hidden />
+                              Hazır
+                            </>
+                          ) : partial ? (
+                            <>Kısmen · %{fillPct}</>
+                          ) : (
+                            <>Bekliyor</>
+                          )}
+                        </p>
+                      </article>
+                    );
+                  })
+                )}
+              </div>
+            </section>
           </section>
 
           <aside className="ocean-glass-preview" aria-label="Seçili ürün">

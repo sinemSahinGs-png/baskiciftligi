@@ -9,6 +9,7 @@ import { TrendyolOceanShell } from "@/components/admin/trendyol-ocean-shell";
 import {
   bumpDailyCount,
   readDailyTally,
+  subscribeDailyTally,
 } from "@/components/admin/trendyol-lobby/daily-tally-store";
 import { SafeThumb } from "@/components/admin/trendyol-lobby/safe-thumb";
 import { remainingLabel } from "@/domain/shipping-labels/istanbul-clock";
@@ -24,8 +25,11 @@ import {
 } from "@/domain/shipping-labels/daily-variant-tally";
 import { nextHandoffBadges } from "@/domain/shipping-labels/handoff-urgency";
 import {
+  allocateDailyCountsToPackages,
+  sortPrepCardsByCountReadiness,
+} from "@/domain/shipping-labels/packing-count-allocation";
+import {
   filterPrepCards,
-  sortPrepCards,
   type PrepCard,
   type PrepFilter,
   type PrepLine,
@@ -118,12 +122,22 @@ export function TrendyolLobby({
   }, []);
 
   useEffect(() => {
-    setCounts(readDailyTally().counts);
+    const sync = () => setCounts(readDailyTally().counts);
+    sync();
+    return subscribeDailyTally(sync);
   }, []);
 
+  const readiness = useMemo(
+    () => allocateDailyCountsToPackages(board?.packages ?? [], counts),
+    [board?.packages, counts],
+  );
   const ordered = useMemo(
-    () => sortPrepCards(filterPrepCards(board?.packages ?? [], filter)),
-    [board?.packages, filter],
+    () =>
+      sortPrepCardsByCountReadiness(
+        filterPrepCards(board?.packages ?? [], filter),
+        readiness,
+      ),
+    [board?.packages, filter, readiness],
   );
   const orderLines = useMemo(
     () =>
@@ -280,7 +294,10 @@ export function TrendyolLobby({
       ? nextHandoffBadges(board?.packages ?? [], counts, nowMs)
       : new Map();
 
-  const readyCount = board?.counts.kargoHazir ?? 0;
+  const cargoReadyCount = board?.counts.kargoHazir ?? 0;
+  const countReadyCount = [...readiness.values()].filter(
+    (row) => row.status === "ready" && !(board?.packages.find((pkg) => pkg.packageId === row.packageId)?.cargoReady),
+  ).length;
 
   return (
     <TrendyolOceanShell theme="siparisler" label="Siparişler çalışma alanı">
@@ -294,7 +311,9 @@ export function TrendyolLobby({
         <header className="ocean-glass-head">
           <h1>İşleme Alınanlar</h1>
           <p className="ocean-glass-summary">
-            <span className="is-ready">{readyCount} hazır</span>
+            <span className="is-ready">
+              {countReadyCount} sayım hazır · {cargoReadyCount} kargo hazır
+            </span>
             {" · "}
             <Link href="/admin/siparisler-etiket" className="text-[inherit] underline-offset-2 hover:underline">
               <Printer className="mr-1 inline size-4" aria-hidden />
@@ -333,6 +352,10 @@ export function TrendyolLobby({
               const active =
                 pkg.packageId === selectedPkg?.packageId && itemIndex === lineIndex;
               const celebrate = flashReady === pkg.packageId && itemIndex === 0;
+              const packReady = readiness.get(pkg.packageId);
+              const fillPct = Math.round((packReady?.fillRatio ?? 0) * 100);
+              const countReady = packReady?.status === "ready";
+              const partial = packReady?.status === "partial";
               const mates = pkg.items
                 .filter((_, index) => index !== itemIndex)
                 .map((item) => lineTitle(item));
@@ -343,16 +366,25 @@ export function TrendyolLobby({
                   className={cn(
                     "siparis-row",
                     active && "is-selected",
-                    pkg.cargoReady && "is-ready",
-                    !pkg.cargoReady && pkg.tone === "red" && "is-urgent",
+                    (pkg.cargoReady || countReady) && "is-ready",
+                    partial && !pkg.cargoReady && "is-partial",
+                    !pkg.cargoReady && !countReady && pkg.tone === "red" && "is-urgent",
                     celebrate && "prep-flash",
                   )}
+                  style={
+                    partial || countReady || pkg.cargoReady
+                      ? {
+                          ["--fill" as `--${string}`]: `${Math.max(fillPct, pkg.cargoReady ? 100 : fillPct)}%`,
+                        }
+                      : undefined
+                  }
                   onClick={() => {
                     setSelectedId(pkg.packageId);
                     setLineIndex(itemIndex);
                     panelRef.current?.focus();
                   }}
                 >
+                  <span className="siparis-row-fill" aria-hidden />
                   <SafeThumb src={line.imageUrl} />
                   <div>
                     <p className="siparis-product">
@@ -372,11 +404,13 @@ export function TrendyolLobby({
                       <Clock className="mr-1 inline size-3.5" aria-hidden />
                       {dueLabel(pkg, nowMs)}
                     </p>
-                    {pkg.cargoReady ? (
+                    {pkg.cargoReady || countReady ? (
                       <p>
                         <Check className="mr-1 inline size-3.5" aria-hidden />
                         Hazır
                       </p>
+                    ) : partial ? (
+                      <p>Kısmen hazır · %{fillPct}</p>
                     ) : null}
                     {plusReady === pkg.packageId && itemIndex === 0 ? (
                       <span>Tamamlandı +1</span>
@@ -403,7 +437,7 @@ export function TrendyolLobby({
                             void setReady(pkg.packageId, true);
                           }}
                         >
-                          ✓ Hazır
+                          ✓ Kargo hazır
                         </button>
                       )
                     ) : (

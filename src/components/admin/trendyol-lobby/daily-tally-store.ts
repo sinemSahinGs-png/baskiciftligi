@@ -26,8 +26,11 @@ export function readDailyTally(nowMs = Date.now()): DailyTallyStore {
   }
 }
 
+export const DAILY_TALLY_EVENT = "octo-daily-tally";
+
 export function writeDailyTally(store: DailyTallyStore) {
   window.localStorage.setItem(DAILY_TALLY_STORAGE_KEY, JSON.stringify(store));
+  window.dispatchEvent(new Event(DAILY_TALLY_EVENT));
 }
 
 export function bumpDailyCount(key: string, delta: number, nowMs = Date.now()): DailyTallyStore {
@@ -39,4 +42,16 @@ export function bumpDailyCount(key: string, delta: number, nowMs = Date.now()): 
   };
   writeDailyTally(updated);
   return updated;
+}
+
+export function subscribeDailyTally(listener: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === DAILY_TALLY_STORAGE_KEY) listener();
+  };
+  window.addEventListener(DAILY_TALLY_EVENT, listener);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(DAILY_TALLY_EVENT, listener);
+    window.removeEventListener("storage", onStorage);
+  };
 }

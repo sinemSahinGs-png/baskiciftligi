@@ -105,6 +105,9 @@
 }
 
 .siparis-row {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
   grid-template-columns: 4.25rem minmax(0, 1fr) auto;
   gap: 0.7rem;
@@ -114,6 +117,21 @@
   border: 1px solid rgb(255 182 77 / 0.22);
   background: rgb(8 16 22 / 0.78);
   cursor: pointer;
+}
+
+.siparis-row > *:not(.siparis-row-fill) {
+  position: relative;
+  z-index: 1;
+}
+
+.siparis-row-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 0;
+  width: var(--fill, 0%);
+  background: linear-gradient(90deg, rgb(61 255 197 / 0.28), rgb(61 255 197 / 0.12));
+  transition: width 240ms ease;
+  pointer-events: none;
 }
 
 .siparis-row.is-selected {
@@ -127,6 +145,10 @@
   box-shadow:
     inset 0 0 0 1px rgb(61 255 197 / 0.35),
     0 0 18px rgb(61 255 197 / 0.18);
+}
+
+.siparis-row.is-partial:not(.is-ready) {
+  border-color: rgb(61 255 197 / 0.35);
 }
 
 .siparis-row.is-urgent:not(.is-ready) {

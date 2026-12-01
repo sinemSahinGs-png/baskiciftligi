@@ -1,5 +1,6 @@
 import { nextCourierAtMs } from "@/domain/shipping-labels/istanbul-clock";
 import { variantIdentity } from "@/domain/shipping-labels/daily-variant-tally";
+import { packagesByDispatchAsc } from "@/domain/shipping-labels/packing-count-allocation";
 import type { PrepCard } from "@/domain/shipping-labels/prep";
 
 export type HandoffBadge = {
@@ -14,13 +15,7 @@ export function nextHandoffBadges(
   const cutoff = nextCourierAtMs(nowMs);
   const remaining = { ...counts };
   const badges = new Map<string, HandoffBadge>();
-  const ordered = [...packages].sort((a, b) => {
-    const aDue = a.lastDispatchAt ? Date.parse(a.lastDispatchAt) : Number.POSITIVE_INFINITY;
-    const bDue = b.lastDispatchAt ? Date.parse(b.lastDispatchAt) : Number.POSITIVE_INFINITY;
-    if (aDue !== bDue) return aDue - bDue;
-    return a.packageId.localeCompare(b.packageId, "en");
-  });
-  for (const pkg of ordered) {
+  for (const pkg of packagesByDispatchAsc(packages)) {
     if (pkg.cargoReady) continue;
     const due = pkg.lastDispatchAt ? Date.parse(pkg.lastDispatchAt) : NaN;
     const forHandoff = Number.isFinite(due) && due <= cutoff;
