@@ -105,6 +105,22 @@ function toMs(datePublished: string): number {
   return Number.isFinite(ms) ? ms : 0;
 }
 
+function parseRatingScore(html: string): {
+  averageRating: number;
+  commentCount: number;
+  totalCount: number;
+} | null {
+  const match = html.match(
+    /"ratingScore"\s*:\s*\{\s*"averageRating"\s*:\s*([0-9.]+)\s*,\s*"commentCount"\s*:\s*(\d+)\s*,\s*"totalCount"\s*:\s*(\d+)\s*\}/,
+  );
+  if (!match) return null;
+  const averageRating = Number(match[1]);
+  const commentCount = Number(match[2]);
+  const totalCount = Number(match[3]);
+  if (![averageRating, commentCount, totalCount].every(Number.isFinite)) return null;
+  return { averageRating, commentCount, totalCount };
+}
+
 function extractReviewsFromHtml(options: {
   html: string;
   contentId: string;
@@ -116,54 +132,104 @@ function extractReviewsFromHtml(options: {
   const product =
     blocks.find((b) => Array.isArray(b.review) || b.review) ||
     blocks.find((b) => b.aggregateRating) ||
+    blocks.find((b) => b.name) ||
     null;
-  if (!product) return [];
 
-  const reviews = Array.isArray(product.review)
-    ? product.review
-    : product.review
-      ? [product.review]
-      : [];
-  if (reviews.length === 0) return [];
-
-  const aggregateRating = Number(product.aggregateRating?.ratingValue);
-  const aggregateReviewCount = Number(
-    product.aggregateRating?.reviewCount ?? product.aggregateRating?.ratingCount,
+  const score = parseRatingScore(options.html);
+  const aggregateFromLd = Number(product?.aggregateRating?.ratingValue);
+  const ratingCountFromLd = Number(
+    product?.aggregateRating?.ratingCount ?? product?.aggregateRating?.reviewCount,
   );
-  const productName = product.name?.trim() || options.fallbackName;
-  const productUrl = product["@id"]?.trim() || options.fallbackUrl;
+  const commentCountFromLd = Number(product?.aggregateRating?.reviewCount);
+
+  const aggregateRating = Number.isFinite(score?.averageRating)
+    ? score!.averageRating
+    : Number.isFinite(aggregateFromLd)
+      ? aggregateFromLd
+      : undefined;
+  const aggregateRatingCount = Number.isFinite(score?.totalCount)
+    ? score!.totalCount
+    : Number.isFinite(ratingCountFromLd)
+      ? ratingCountFromLd
+      : undefined;
+  const aggregateCommentCount = Number.isFinite(score?.commentCount)
+    ? score!.commentCount
+    : Number.isFinite(commentCountFromLd)
+      ? commentCountFromLd
+      : undefined;
+
+  const productName = product?.name?.trim() || options.fallbackName;
+  const productUrl = product?.["@id"]?.trim() || options.fallbackUrl;
   let imageFromLd: string | undefined;
-  if (typeof product.image === "string") {
+  if (typeof product?.image === "string") {
     imageFromLd = product.image;
-  } else if (product.image && typeof product.image === "object") {
+  } else if (product?.image && typeof product.image === "object") {
     const contentUrl = product.image.contentUrl;
     if (Array.isArray(contentUrl)) imageFromLd = contentUrl[0];
     else if (typeof contentUrl === "string") imageFromLd = contentUrl;
   }
+  const imageUrl = imageFromLd || options.fallbackImage;
 
   const rows: TrendyolProductStarReview[] = [];
+
+  if (
+    Number.isFinite(aggregateRating) &&
+    Number.isFinite(aggregateRatingCount) &&
+    (aggregateRatingCount as number) > 0
+  ) {
+    const rounded = Math.min(
+      5,
+      Math.max(1, Math.round(aggregateRating as number)),
+    );
+    rows.push({
+      id: `summary:${options.contentId}`,
+      kind: "summary",
+      contentId: options.contentId,
+      productName,
+      productUrl,
+      imageUrl,
+      authorName: "Ürün puanı",
+      body: "",
+      rating: rounded,
+      datePublished: "—",
+      datePublishedMs: Date.now() + (aggregateRatingCount as number),
+      aggregateRating,
+      aggregateRatingCount,
+      aggregateCommentCount,
+    });
+  }
+
+  const reviews = Array.isArray(product?.review)
+    ? product!.review
+    : product?.review
+      ? [product.review]
+      : [];
+
   reviews.forEach((review, index) => {
     const body = (review.reviewBody || "").trim();
     const rating = Number(review.reviewRating?.ratingValue);
     const datePublished = (review.datePublished || "").trim();
-    if (!body || !Number.isFinite(rating)) return;
+    // Metinli yorum veya sadece puan (boş gövde) — ikisini de al.
+    if (!Number.isFinite(rating)) return;
+    if (!body && !datePublished) return;
     rows.push({
-      id: `${options.contentId}:${datePublished}:${index}:${body.slice(0, 24)}`,
+      id: `${options.contentId}:${datePublished}:${index}:${body.slice(0, 24) || "rate"}`,
+      kind: "review",
       contentId: options.contentId,
       productName,
       productUrl,
-      imageUrl: imageFromLd || options.fallbackImage,
+      imageUrl,
       authorName: authorName(review),
       body,
       rating: Math.min(5, Math.max(1, Math.round(rating))),
       datePublished: datePublished || "—",
       datePublishedMs: toMs(datePublished),
-      aggregateRating: Number.isFinite(aggregateRating) ? aggregateRating : undefined,
-      aggregateReviewCount: Number.isFinite(aggregateReviewCount)
-        ? aggregateReviewCount
-        : undefined,
+      aggregateRating,
+      aggregateRatingCount,
+      aggregateCommentCount,
     });
   });
+
   return rows;
 }
 
@@ -199,7 +265,12 @@ function fetchProductHtmlViaCurl(url: string): string | null {
     );
     if (result.status !== 0) return null;
     const html = result.stdout || "";
-    if (!html.includes("application/ld+json")) return null;
+    if (
+      !html.includes("application/ld+json") &&
+      !html.includes('"ratingScore"')
+    ) {
+      return null;
+    }
     return html;
   } catch {
     return null;
@@ -224,7 +295,13 @@ async function fetchProductHtml(url: string): Promise<string | null> {
     });
     if (!response.ok) return null;
     const html = await response.text();
-    return html.includes("application/ld+json") ? html : null;
+    if (
+      !html.includes("application/ld+json") &&
+      !html.includes('"ratingScore"')
+    ) {
+      return null;
+    }
+    return html;
   } catch {
     return null;
   }
@@ -293,16 +370,27 @@ export async function fetchMerchantStarReviews(options?: {
     });
   });
 
-  const content = perProduct
-    .flat()
+  const flat = perProduct.flat();
+  const summaries = flat
+    .filter((row) => row.kind === "summary")
+    .sort(
+      (a, b) =>
+        (b.aggregateRatingCount ?? 0) - (a.aggregateRatingCount ?? 0) ||
+        (b.aggregateRating ?? 0) - (a.aggregateRating ?? 0),
+    );
+  const reviews = flat
+    .filter((row) => row.kind === "review")
     .sort((a, b) => b.datePublishedMs - a.datePublishedMs || b.rating - a.rating);
+  const content = [...summaries, ...reviews];
 
   return {
     content,
     productCount: new Set(content.map((row) => row.contentId)).size,
     scannedProducts: unique.length,
+    ratingSummaryCount: summaries.length,
+    reviewCount: reviews.length,
     fetchedAt: new Date().toISOString(),
     note:
-      "Yıldızlı yorumlar müşteri ürün sayfasındaki JSON-LD’den okunur (satıcı API’sinde değerlendirme yok). Cloudflare bazen sayfa kesebilir; o zaman yenile.",
+      "Ürün puanları + metinli yorumlar müşteri sayfasından gelir. Yorumsuz yıldızlar Trendyol’da tek tek listelenmez; ürün puan özetinde değerlendirme sayısına dahildir.",
   };
 }

@@ -208,6 +208,20 @@
   font-weight: 700;
 }
 
+.yorumlar-card.is-rating-summary {
+  border-color: rgb(245 179 1 / 0.35);
+  background: linear-gradient(
+    135deg,
+    rgb(245 179 1 / 0.08),
+    rgb(var(--og-deep-rgb) / 0.55)
+  );
+}
+
+.yorumlar-status.is-rating {
+  color: #b45309;
+  background: rgb(245 179 1 / 0.18);
+}
+
 .yorumlar-status.is-waiting_for_answer {
   color: #1a1208;
   background: #ffc078;

@@ -38,6 +38,8 @@ type StarsSnapshot = {
   content: TrendyolProductStarReview[];
   productCount: number;
   scannedProducts: number;
+  ratingSummaryCount?: number;
+  reviewCount?: number;
   fetchedAt?: string;
   note?: string;
   error?: string;
@@ -208,8 +210,8 @@ export function YorumlarOceanGlass() {
             </p>
             <h1>Yorumlar / Sorular</h1>
             <p className="yorumlar-lead">
-              Yıldızlı değerlendirmeler ürün sayfasından (müşterinin gördüğü JSON-LD)
-              çekilir. Sorular resmi QnA API’den gelir.
+              Ürün puanları ve metinli yorumlar müşteri ürün sayfasından çekilir.
+              Sorular resmi QnA API’den gelir.
             </p>
           </div>
           <button
@@ -234,9 +236,11 @@ export function YorumlarOceanGlass() {
             className={cn("yorumlar-tab", mode === "stars" && "is-active")}
             onClick={() => setMode("stars")}
           >
-            Yıldız yorumlar
-            {stars && stars.content.length > 0 ? (
-              <span className="yorumlar-badge">{stars.content.length}</span>
+            Puan / yorum
+            {stars && (stars.reviewCount ?? stars.content.length) > 0 ? (
+              <span className="yorumlar-badge">
+                {stars.reviewCount ?? stars.content.length}
+              </span>
             ) : null}
           </button>
           <button
@@ -288,51 +292,94 @@ export function YorumlarOceanGlass() {
           <>
             {!loading && stars && stars.content.length === 0 ? (
               <p className="yorumlar-muted">
-                Taranan {stars.scannedProducts} üründe yıldızlı yorum bulunamadı.
+                Taranan {stars.scannedProducts} üründe puan/yorum bulunamadı.
               </p>
             ) : null}
             <ul className="yorumlar-list">
-              {(stars?.content ?? []).map((row) => (
-                <li key={row.id} className="yorumlar-card">
-                  <div className="yorumlar-card-media">
-                    {row.imageUrl ? (
-                      <Image
-                        src={row.imageUrl}
-                        alt=""
-                        width={72}
-                        height={72}
-                        unoptimized
-                      />
-                    ) : (
-                      <span className="yorumlar-media-fallback" aria-hidden />
-                    )}
-                  </div>
-                  <div className="yorumlar-card-body">
-                    <div className="yorumlar-card-meta">
-                      <StarsRow rating={row.rating} />
-                      <time dateTime={row.datePublished}>{formatDay(row.datePublished)}</time>
+              {(stars?.content ?? []).map((row) => {
+                const isSummary = row.kind === "summary";
+                const silent =
+                  (row.aggregateRatingCount ?? 0) - (row.aggregateCommentCount ?? 0);
+                return (
+                  <li
+                    key={row.id}
+                    className={cn("yorumlar-card", isSummary && "is-rating-summary")}
+                  >
+                    <div className="yorumlar-card-media">
+                      {row.imageUrl ? (
+                        <Image
+                          src={row.imageUrl}
+                          alt=""
+                          width={72}
+                          height={72}
+                          unoptimized
+                        />
+                      ) : (
+                        <span className="yorumlar-media-fallback" aria-hidden />
+                      )}
                     </div>
-                    <p className="yorumlar-product">{row.productName}</p>
-                    <p className="yorumlar-author">{row.authorName}</p>
-                    <p className="yorumlar-text">{row.body}</p>
-                    {row.productUrl ? (
-                      <a
-                        className="yorumlar-link"
-                        href={row.productUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Ürünü aç
-                      </a>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
+                    <div className="yorumlar-card-body">
+                      <div className="yorumlar-card-meta">
+                        {isSummary ? (
+                          <span className="yorumlar-status is-rating">Ürün puanı</span>
+                        ) : (
+                          <StarsRow rating={row.rating} />
+                        )}
+                        {isSummary ? (
+                          <span className="yorumlar-muted">
+                            {(row.aggregateRating ?? row.rating).toFixed(1)} / 5
+                          </span>
+                        ) : (
+                          <time dateTime={row.datePublished}>
+                            {formatDay(row.datePublished)}
+                          </time>
+                        )}
+                      </div>
+                      <p className="yorumlar-product">{row.productName}</p>
+                      {isSummary ? (
+                        <p className="yorumlar-text">
+                          <StarsRow
+                            rating={Math.round(row.aggregateRating ?? row.rating)}
+                          />{" "}
+                          <strong>
+                            {(row.aggregateRating ?? row.rating).toFixed(1)}
+                          </strong>
+                          {" · "}
+                          {row.aggregateRatingCount ?? 0} değerlendirme
+                          {" · "}
+                          {row.aggregateCommentCount ?? 0} yorum
+                          {silent > 0 ? ` · ${silent} yorumsuz puan` : ""}
+                        </p>
+                      ) : (
+                        <>
+                          <p className="yorumlar-author">{row.authorName}</p>
+                          <p className="yorumlar-text">
+                            {row.body.trim()
+                              ? row.body
+                              : "Sadece puan (yorum yazılmamış)."}
+                          </p>
+                        </>
+                      )}
+                      {row.productUrl ? (
+                        <a
+                          className="yorumlar-link"
+                          href={row.productUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Ürünü aç
+                        </a>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
             {stars ? (
               <p className="yorumlar-foot">
-                {stars.content.length} yorum · {stars.productCount} ürün · tarandı{" "}
-                {stars.scannedProducts} · çekildi{" "}
+                {stars.ratingSummaryCount ?? 0} ürün puanı · {stars.reviewCount ?? 0}{" "}
+                yorum · {stars.productCount} ürün · tarandı {stars.scannedProducts} ·
+                çekildi{" "}
                 {stars.fetchedAt ? formatWhen(Date.parse(stars.fetchedAt)) : "—"}
               </p>
             ) : null}
