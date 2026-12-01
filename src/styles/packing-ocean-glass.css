@@ -344,9 +344,9 @@
 }
 
 .ocean-glass-table {
-  --og-cols: minmax(18rem, 1.8fr) 9.5rem 5.5rem 11rem;
-  --og-edge: 0.8rem;
-  --og-card-x: 1rem;
+  --og-cols: minmax(14rem, 1.6fr) 7.5rem 4.5rem 8.5rem;
+  --og-edge: 0.65rem;
+  --og-card-x: 0.75rem;
   display: flex;
   min-height: 0;
   flex: 1 1 auto;
@@ -369,8 +369,8 @@
 
 .ocean-glass-cols {
   flex-shrink: 0;
-  padding: 0.75rem calc(var(--og-edge) + var(--og-card-x)) 0.55rem;
-  font-size: 0.84rem;
+  padding: 0.55rem calc(var(--og-edge) + var(--og-card-x)) 0.4rem;
+  font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -397,15 +397,15 @@
   overflow: visible;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  padding: 0.65rem var(--og-edge) 1rem;
+  gap: 0.45rem;
+  padding: 0.5rem var(--og-edge) 0.85rem;
 }
 
 .ocean-glass-row {
   position: relative;
   min-height: min-content;
-  padding: 0.95rem var(--og-card-x);
-  border-radius: 18px;
+  padding: 0.65rem var(--og-card-x);
+  border-radius: 14px;
   border: 1px solid rgb(var(--og-accent-rgb) / 0.18);
   background: rgb(10 32 38 / 0.94);
   cursor: pointer;
@@ -463,10 +463,10 @@
 
 .ocean-glass-row .lobby-thumb,
 .ocean-glass-thumb.lobby-thumb {
-  width: 6.75rem !important;
-  height: 6.75rem !important;
+  width: 4.35rem !important;
+  height: 4.35rem !important;
   flex-shrink: 0;
-  border-radius: 16px;
+  border-radius: 12px;
   border: 1px solid rgb(var(--og-accent-rgb) / 0.22);
   background: rgb(8 22 28 / 0.9);
 }
@@ -477,7 +477,7 @@
 
 .ocean-glass-copy strong {
   display: block;
-  font-size: 1.55rem;
+  font-size: 1.12rem;
   font-weight: 800;
   line-height: 1.28;
   color: var(--og-text);
@@ -487,11 +487,11 @@
 .ocean-glass-copy span,
 .ocean-glass-copy em {
   display: block;
-  margin-top: 0.22rem;
-  font-size: 1.1rem;
+  margin-top: 0.15rem;
+  font-size: 0.9rem;
   font-style: normal;
   font-weight: 650;
-  line-height: 1.35;
+  line-height: 1.3;
   color: #b7c9cc;
   overflow-wrap: anywhere;
 }
@@ -532,7 +532,7 @@
 }
 
 .ocean-glass-meter strong {
-  font-size: 1.65rem;
+  font-size: 1.2rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
@@ -578,7 +578,7 @@
 
 .ocean-glass-remain {
   margin: 0;
-  font-size: 1.9rem;
+  font-size: 1.3rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--og-text);
@@ -714,9 +714,9 @@
 .ocean-pack-rail {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.4rem;
   min-height: 0;
-  padding: 0.35rem 0.15rem 0.35rem 0.35rem;
+  padding: 0.25rem 0.1rem 0.25rem 0.3rem;
   border-left: 1px solid rgb(var(--og-accent-rgb) / 0.18);
 }
 
@@ -724,18 +724,18 @@
   margin: 0;
   flex-shrink: 0;
   color: var(--og-text, #e8fbff);
-  font-size: 1.15rem;
+  font-size: 0.95rem;
   font-weight: 800;
 }
 
 .ocean-pack-order-list {
   display: grid;
-  gap: 0.55rem;
+  gap: 0.4rem;
   align-content: start;
   min-height: 0;
   flex: 1 1 auto;
   overflow: auto;
-  padding-right: 0.2rem;
+  padding-right: 0.15rem;
 }
 
 .ocean-pack-order {
@@ -744,10 +744,10 @@
   overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.7rem;
+  gap: 0.5rem;
   align-items: center;
-  padding: 0.9rem 0.95rem;
-  border-radius: 14px;
+  padding: 0.6rem 0.7rem;
+  border-radius: 12px;
   border: 1px solid rgb(var(--og-accent-rgb) / 0.22);
   background: rgb(var(--og-deep-rgb) / 0.82);
 }
@@ -787,8 +787,8 @@
 
 .ocean-pack-order-copy strong {
   color: #ffffff;
-  font-size: 1.12rem;
-  font-weight: 780;
+  font-size: 0.92rem;
+  font-weight: 750;
   line-height: 1.3;
   overflow-wrap: anywhere;
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.75);
@@ -797,8 +797,8 @@
 .ocean-pack-order-copy span,
 .ocean-pack-order-status {
   color: #d7ebe6;
-  font-size: 1rem;
-  font-weight: 750;
+  font-size: 0.8rem;
+  font-weight: 700;
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.65);
 }
 
@@ -965,29 +965,29 @@
   --og-kicker: #c9f7f4;
 }
 
-/* Paketleme — yellow */
+/* Paketleme — eski turkuaz (barkod ile aynı aile) */
 .ocean-glass.is-packing {
-  --og-surface: #1a1406;
-  --og-raised: #2a1f0a;
-  --og-turquoise: #ffc44d;
-  --og-cyan: #ffe6a8;
-  --og-mid: #d4a017;
-  --og-text: #fff8e8;
-  --og-muted: #c9b48a;
-  --og-accent-rgb: 255 196 77;
-  --og-glow-rgb: 255 230 168;
-  --og-mid-rgb: 212 160 23;
-  --og-deep-rgb: 26 20 6;
-  --og-frame-rgb: 58 42 8;
-  --og-frame-mid-rgb: 74 54 12;
-  --og-nav-active-from: #6a4a12;
-  --og-nav-active-to: #3d2a08;
-  --og-nav-ink: #ffe9b8;
-  --og-kicker: #ffe6a8;
+  --og-surface: #041a21;
+  --og-raised: #0a252e;
+  --og-turquoise: #00d8e8;
+  --og-cyan: #c2ffff;
+  --og-mid: #00a8b8;
+  --og-text: #f2fcfc;
+  --og-muted: #9bb8bc;
+  --og-accent-rgb: 0 216 232;
+  --og-glow-rgb: 194 255 255;
+  --og-mid-rgb: 0 168 184;
+  --og-deep-rgb: 4 26 33;
+  --og-frame-rgb: 0 42 50;
+  --og-frame-mid-rgb: 0 55 62;
+  --og-nav-active-from: #134f56;
+  --og-nav-active-to: #0a3338;
+  --og-nav-ink: #d7f8f5;
+  --og-kicker: #c9f7f4;
 }
 
 .ocean-glass.is-packing.ty-ocean-shell .ocean-glass-console.has-rail {
-  grid-template-columns: 13.2rem minmax(0, 1fr) minmax(20rem, 26rem);
+  grid-template-columns: 13.2rem minmax(0, 1fr) minmax(17rem, 21rem);
 }
 
 .ocean-glass.is-packing .ocean-glass-main {
@@ -997,33 +997,23 @@
 .ocean-glass.is-packing .ocean-glass-table {
   flex: 1 1 auto;
   min-height: 0;
-}
-
-.ocean-glass.is-packing .ocean-glass-note,
-.ocean-glass.is-packing .ocean-glass-error {
-  color: #c9b48a;
+  overflow-x: hidden;
 }
 
 .ocean-glass.is-packing .ocean-glass-row {
-  background: rgb(36 28 10 / 0.94);
-  min-height: 7.4rem;
+  background: rgb(10 32 38 / 0.94);
 }
 
 .ocean-glass.is-packing .ocean-glass-product {
   align-items: center;
-  gap: 1rem;
-}
-
-.ocean-glass.is-packing .ocean-glass-copy span,
-.ocean-glass.is-packing .ocean-glass-copy em {
-  color: #d4c19a;
+  gap: 0.7rem;
 }
 
 .ocean-glass.is-packing .ocean-glass-step {
-  width: 3.35rem !important;
-  height: 3.35rem !important;
-  min-width: 3.35rem;
-  min-height: 3.35rem;
+  width: 2.75rem !important;
+  height: 2.75rem !important;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
 }
 
 .ocean-glass.is-packing .ocean-glass-row.is-complete {
@@ -1041,7 +1031,7 @@
 
   .ocean-glass.is-packing .ocean-pack-rail {
     grid-column: 1 / -1;
-    max-height: 14rem;
+    max-height: 12rem;
     border-left: 0;
     border-top: 1px solid rgb(var(--og-accent-rgb) / 0.2);
     padding-left: 0;

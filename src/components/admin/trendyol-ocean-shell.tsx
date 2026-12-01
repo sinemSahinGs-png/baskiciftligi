@@ -15,7 +15,7 @@ const BACKGROUNDS = {
 } as const;
 
 const NAV_TONE: Record<keyof typeof BACKGROUNDS, TrendyolNavTone> = {
-  packing: "yellow",
+  packing: "cyan",
   stock: "green",
   siparisler: "orange",
   barkod: "cyan",

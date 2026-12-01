@@ -208,7 +208,7 @@ export function PackingOceanGlass(_props: {
             aria-label="Paketleme konsolu"
           >
             <aside className="ocean-glass-nav">
-              <TrendyolWorkspaceNav variant="hud" tone="yellow" compact />
+              <TrendyolWorkspaceNav variant="hud" tone="cyan" compact />
             </aside>
 
             <section
@@ -314,7 +314,7 @@ export function PackingOceanGlass(_props: {
                                 changeCount(row, -1);
                               }}
                             >
-                              <Minus className="size-5" strokeWidth={2.6} />
+                              <Minus className="size-4" strokeWidth={2.6} />
                             </button>
                             <button
                               type="button"
@@ -325,11 +325,11 @@ export function PackingOceanGlass(_props: {
                                 changeCount(row, 1);
                               }}
                             >
-                              <Plus className="size-5" strokeWidth={2.6} />
+                              <Plus className="size-4" strokeWidth={2.6} />
                             </button>
                             {complete ? (
                               <span className="ocean-glass-check" aria-hidden>
-                                <Check className="size-5" strokeWidth={2.8} />
+                                <Check className="size-4" strokeWidth={2.8} />
                               </span>
                             ) : null}
                           </div>
