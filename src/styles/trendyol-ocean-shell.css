@@ -139,6 +139,7 @@
 .siparis-product {
   margin: 0;
   color: var(--og-text);
+  font-size: 1.12rem;
   font-weight: 750;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -150,7 +151,7 @@
   justify-items: end;
   text-align: right;
   color: var(--og-muted);
-  font-size: 0.82rem;
+  font-size: 0.95rem;
 }
 
 /* Barkod — keep station desk styling inside shared shell */

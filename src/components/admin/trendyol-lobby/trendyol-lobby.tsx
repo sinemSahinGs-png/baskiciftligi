@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Clock, Printer, RotateCcw } from "lucide-react";
 
-import { TrendyolSyncPanel } from "@/components/admin/trendyol-sync-panel";
 import { TrendyolOceanShell } from "@/components/admin/trendyol-ocean-shell";
+import { hardAdminError } from "@/lib/admin/hard-admin-error";
 import {
   bumpDailyCount,
   readDailyTally,
@@ -19,11 +19,8 @@ import {
 } from "@/domain/shipping-labels/label-summary";
 import {
   aggregatePickingVariants,
-  packingQueueTotals,
-  tallyRemainder,
   type VariantTallyRow,
 } from "@/domain/shipping-labels/daily-variant-tally";
-import { nextHandoffBadges } from "@/domain/shipping-labels/handoff-urgency";
 import {
   allocateDailyCountsToPackages,
   sortPrepCardsByCountReadiness,
@@ -58,21 +55,18 @@ function lineTitle(line: PrepLine) {
 }
 
 function dueLabel(pkg: PrepCard, nowMs: number | null) {
-  if (!pkg.lastDispatchAt || nowMs == null) return "Son gönderim yok";
+  if (!pkg.lastDispatchAt || nowMs == null) return "";
   const due = Date.parse(pkg.lastDispatchAt);
-  if (!Number.isFinite(due)) return "Son gönderim yok";
+  if (!Number.isFinite(due)) return "";
   return remainingLabel(due - nowMs);
 }
 
 function buyerLabel(pkg: Pick<PrepCard, "buyerName">) {
-  const name = pkg.buyerName?.trim();
-  return name || "Alıcı bilgisi yok";
+  return pkg.buyerName?.trim() || "";
 }
 
 export function TrendyolLobby({
   view,
-  configured,
-  flags,
 }: {
   view: LobbyView;
   configured: boolean;
@@ -101,13 +95,13 @@ export function TrendyolLobby({
       if (pkg.cargoReady) knownReady.current.add(pkg.packageId);
     }
     setBoard(json);
-    setError(json.source?.error ?? json.error ?? null);
+    setError(hardAdminError(json.source?.error ?? json.error));
     return json;
   }, []);
 
   useEffect(() => {
     void load().catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : "Yüklenemedi.");
+      setError(hardAdminError(err instanceof Error ? err.message : "Yüklenemedi."));
     });
     const timer = window.setInterval(() => {
       void load().catch(() => undefined);
@@ -283,17 +277,6 @@ export function TrendyolLobby({
     }
   }
 
-  const packingHint = "Bugünkü sayım bu tarayıcıda saklanır. Toplamlar tüm kuyruk içindir.";
-  const packingTotals = packingQueueTotals(variants, counts);
-  const packingSurplus = variants.reduce(
-    (sum, row) => sum + tallyRemainder(counts[row.key] ?? 0, row.required).surplus,
-    0,
-  );
-  const handoffBadges =
-    view === "paketleme" && nowMs != null
-      ? nextHandoffBadges(board?.packages ?? [], counts, nowMs)
-      : new Map();
-
   const cargoReadyCount = board?.counts.kargoHazir ?? 0;
   const countReadyCount = [...readiness.values()].filter(
     (row) => row.status === "ready" && !(board?.packages.find((pkg) => pkg.packageId === row.packageId)?.cargoReady),
@@ -346,7 +329,7 @@ export function TrendyolLobby({
 
         <div className="siparis-list">
           {orderLines.length === 0 ? (
-            <p className="stock-muted">Bu listede paket yok.</p>
+            <p className="stock-muted">Paket yok</p>
           ) : (
             orderLines.map(({ pkg, line, lineIndex: itemIndex }) => {
               const active =
@@ -394,16 +377,18 @@ export function TrendyolLobby({
                     {mates.length > 0 ? (
                       <p className="stock-muted">Aynı sipariş · {mates.join(" · ")}</p>
                     ) : null}
-                    <p className="stock-muted">{buyerLabel(pkg)}</p>
-                    <p className="stock-muted">
-                      Sipariş {pkg.orderNumber} · Paket {pkg.packageId}
-                    </p>
+                    {buyerLabel(pkg) ? (
+                      <p className="stock-muted">{buyerLabel(pkg)}</p>
+                    ) : null}
+                    <p className="stock-muted">Sipariş {pkg.orderNumber}</p>
                   </div>
                   <div className="siparis-meta">
-                    <p>
-                      <Clock className="mr-1 inline size-3.5" aria-hidden />
-                      {dueLabel(pkg, nowMs)}
-                    </p>
+                    {dueLabel(pkg, nowMs) ? (
+                      <p>
+                        <Clock className="mr-1 inline size-3.5" aria-hidden />
+                        {dueLabel(pkg, nowMs)}
+                      </p>
+                    ) : null}
                     {pkg.cargoReady || countReady ? (
                       <p>
                         <Check className="mr-1 inline size-3.5" aria-hidden />
@@ -440,9 +425,7 @@ export function TrendyolLobby({
                           ✓ Kargo hazır
                         </button>
                       )
-                    ) : (
-                      <p>Hazırlık bu siparişle ortak</p>
-                    )}
+                    ) : null}
                   </div>
                 </article>
               );
@@ -450,21 +433,6 @@ export function TrendyolLobby({
           )}
         </div>
 
-        <details className="mt-3">
-          <summary className="stock-muted cursor-pointer">Ürün senkronu</summary>
-          <div className="mt-3">
-            <TrendyolSyncPanel configured={configured} flags={flags} />
-          </div>
-        </details>
-
-        {view === "paketleme" ? (
-          <p className="stock-muted mt-2">
-            {packingHint} · {packingTotals.ready} hazır · {packingTotals.missing} eksik
-            {packingSurplus > 0 ? ` · ${packingSurplus} fazla` : ""}
-            {handoffBadges.size > 0 ? ` · ${handoffBadges.size} acil varyant` : ""}
-            {plusVariant || completeSweep ? " · sayım güncellendi" : ""}
-          </p>
-        ) : null}
       </section>
     </TrendyolOceanShell>
   );

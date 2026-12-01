@@ -30,6 +30,7 @@ import {
 } from "@/components/admin/shipping-labels/b1-printer";
 import { createTrackingBarcodeDataUrl } from "@/components/admin/shipping-labels/label-canvas";
 import { callNiimBlue, type NiimBlueResult } from "@/components/admin/shipping-labels/niimblue-bridge";
+import { hardAdminError } from "@/lib/admin/hard-admin-error";
 import { summarizeLabelItems } from "@/domain/shipping-labels/label-summary";
 import {
   nextSequentialPackage,
@@ -107,7 +108,7 @@ export function ShippingLabelsPanel() {
     setSnapshot(payload);
     if (payload.state) syncB1RuntimeState(payload.state);
     if (json.source?.error) {
-      setError(json.source.error);
+      setError(hardAdminError(json.source.error));
     } else if (json.source?.mode === "live" || json.source?.mode === "demo") {
       setError(null);
     }
@@ -1035,9 +1036,6 @@ export function ShippingLabelsPanel() {
               <RefreshCw className="size-4" />
               Yeniden bas
             </h2>
-            <p className="station-rail-hint">
-              Satırdaki <strong>Tekrar yazdır</strong> ile de basılır. Burada son basılanlar.
-            </p>
             <ol>
               {resends.length === 0 ? (
                 <li className="is-empty">Basılmış paket yok</li>

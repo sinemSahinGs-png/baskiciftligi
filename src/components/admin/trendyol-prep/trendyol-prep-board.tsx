@@ -10,7 +10,7 @@ import {
   Timer,
 } from "lucide-react";
 
-import { TrendyolSyncPanel } from "@/components/admin/trendyol-sync-panel";
+import { hardAdminError } from "@/lib/admin/hard-admin-error";
 import {
   formatIstanbulDateTime,
   nextCourierAtMs,
@@ -60,8 +60,6 @@ function extraCount(items: PrepLine[]) {
 }
 
 export function TrendyolPrepBoard({
-  configured,
-  flags,
 }: {
   configured: boolean;
   flags: { sellerId: boolean; apiKey: boolean; apiSecret: boolean };
@@ -86,7 +84,7 @@ export function TrendyolPrepBoard({
       if (pkg.barcodePrinted) seenPrinted.current.add(pkg.packageId);
     }
     setBoard(json);
-    setError(json.source?.error ?? null);
+    setError(hardAdminError(json.source?.error));
     return json;
   }, []);
 
@@ -254,12 +252,6 @@ export function TrendyolPrepBoard({
         )}
       </div>
 
-      <details className="arcade-sync">
-        <summary>Ürün senkronu</summary>
-        <div className="mt-3">
-          <TrendyolSyncPanel configured={configured} flags={flags} />
-        </div>
-      </details>
     </div>
   );
 }

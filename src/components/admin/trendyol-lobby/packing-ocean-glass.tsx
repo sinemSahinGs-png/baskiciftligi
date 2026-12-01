@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, Clock, Minus, Plus } from "lucide-react";
 
-import { TrendyolSyncPanel } from "@/components/admin/trendyol-sync-panel";
 import { TrendyolWorkspaceNav } from "@/components/admin/trendyol-workspace-nav";
 import {
   bumpDailyCount,
@@ -28,8 +27,7 @@ import {
 } from "@/domain/shipping-labels/packing-count-allocation";
 import type { PrepCard, PrepLine } from "@/domain/shipping-labels/prep";
 import type { ShippingDataSource } from "@/domain/shipping-labels/types";
-import { packingCoverageLabel } from "@/domain/workshop-stock/logic";
-import type { VariantStockCoverage } from "@/domain/workshop-stock/types";
+import { hardAdminError } from "@/lib/admin/hard-admin-error";
 import { cn } from "@/lib/utils";
 
 type Board = {
@@ -60,10 +58,7 @@ function variantDetail(row: VariantTallyRow) {
   return label;
 }
 
-export function PackingOceanGlass({
-  configured,
-  flags,
-}: {
+export function PackingOceanGlass(_props: {
   configured: boolean;
   flags: { sellerId: boolean; apiKey: boolean; apiSecret: boolean };
 }) {
@@ -75,37 +70,25 @@ export function PackingOceanGlass({
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [plusVariant, setPlusVariant] = useState<string | null>(null);
   const [completeSweep, setCompleteSweep] = useState<string | null>(null);
-  const [coverage, setCoverage] = useState<Record<string, VariantStockCoverage>>({});
 
   const load = useCallback(async () => {
     const response = await fetch("/api/admin/prep-orders", { cache: "no-store" });
     const json = (await response.json()) as Board;
     if (!response.ok) throw new Error(json.error ?? "Liste alınamadı.");
     setBoard(json);
-    setError(json.source?.error ?? json.error ?? null);
+    setError(hardAdminError(json.source?.error ?? json.error));
     return json;
-  }, []);
-
-  const loadCoverage = useCallback(async () => {
-    const response = await fetch("/api/admin/workshop-stock?scope=coverage", {
-      cache: "no-store",
-    });
-    if (!response.ok) return;
-    const json = (await response.json()) as { coverage?: Record<string, VariantStockCoverage> };
-    if (json.coverage) setCoverage(json.coverage);
   }, []);
 
   useEffect(() => {
     void load().catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : "Yüklenemedi.");
+      setError(hardAdminError(err instanceof Error ? err.message : "Yüklenemedi."));
     });
-    void loadCoverage().catch(() => undefined);
     const timer = window.setInterval(() => {
       void load().catch(() => undefined);
-      void loadCoverage().catch(() => undefined);
     }, 20_000);
     return () => window.clearInterval(timer);
-  }, [load, loadCoverage]);
+  }, [load]);
 
   useEffect(() => {
     setNowMs(Date.now());
@@ -259,9 +242,6 @@ export function PackingOceanGlass({
                 ) : null}
               </p>
             </header>
-            <p className="ocean-glass-note">
-              Sayımı artırınca acil siparişler önce yeşile döner. Eksik ürünler üstte, hazırlar altta.
-            </p>
             {error ? <p className="ocean-glass-error">{error}</p> : null}
 
             <div className="ocean-glass-table">
@@ -273,7 +253,7 @@ export function PackingOceanGlass({
               </div>
               <div className="ocean-glass-list">
                 {variants.length === 0 ? (
-                  <p className="ocean-glass-note">Picking kuyruğunda ürün yok.</p>
+                  <p className="ocean-glass-note">Ürün yok</p>
                 ) : (
                   variants.map((row) => {
                     const counted = counts[row.key] ?? 0;
@@ -338,10 +318,6 @@ export function PackingOceanGlass({
                                   : ""}
                               </p>
                             ) : null}
-                            <p className="ocean-glass-note" style={{ marginTop: "0.2rem" }}>
-                              {packingCoverageLabel(coverage[row.key], row.required)}
-                              <span style={{ opacity: 0.75 }}> · günlük sayım ayrı</span>
-                            </p>
                           </div>
                         </div>
 
@@ -399,12 +375,9 @@ export function PackingOceanGlass({
 
             <section className="ocean-pack-orders" aria-label="Sipariş hazırlığı">
               <h2>Sipariş hazırlığı</h2>
-              <p className="ocean-glass-note">
-                Erken kargo öncelikli. Yeşil dolunca Hazır; eksikler üstte kalır.
-              </p>
               <div className="ocean-pack-order-list">
                 {readyPackages.length === 0 ? (
-                  <p className="ocean-glass-note">Açık paket yok.</p>
+                  <p className="ocean-glass-note">Paket yok</p>
                 ) : (
                   readyPackages.map((pkg) => {
                     const packReady = readiness.get(pkg.packageId);
@@ -415,7 +388,7 @@ export function PackingOceanGlass({
                     const due =
                       pkg.lastDispatchAt && nowMs != null
                         ? remainingLabel(Date.parse(pkg.lastDispatchAt) - nowMs)
-                        : "Son gönderim yok";
+                        : "";
                     return (
                       <article
                         key={pkg.packageId}
@@ -432,10 +405,12 @@ export function PackingOceanGlass({
                         <span className="ocean-pack-order-fill" aria-hidden />
                         <div className="ocean-pack-order-copy">
                           <strong>{title || `Sipariş ${pkg.orderNumber}`}</strong>
-                          <span>
-                            <Clock className="mr-1 inline size-3.5" aria-hidden />
-                            {due}
-                          </span>
+                          {due ? (
+                            <span>
+                              <Clock className="mr-1 inline size-3.5" aria-hidden />
+                              {due}
+                            </span>
+                          ) : null}
                         </div>
                         <p className="ocean-pack-order-status">
                           {pkg.cargoReady || countReady ? (
@@ -467,12 +442,6 @@ export function PackingOceanGlass({
         </div>
       </div>
 
-      <details className="ocean-glass-sync arcade-sync">
-        <summary>Ürün senkronu</summary>
-        <div className="mt-3">
-          <TrendyolSyncPanel configured={configured} flags={flags} />
-        </div>
-      </details>
     </div>
   );
 }

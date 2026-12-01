@@ -169,11 +169,6 @@ export function StockOceanGlass() {
             <section className="ocean-glass-main">
               <header className="ocean-glass-head">
                 <h1>Stok</h1>
-                <p className="ocean-glass-summary stock-muted">
-                  {data?.salesMeta?.available
-                    ? data.salesMeta.label
-                    : "30 gün satış kapsamı sınırlı"}
-                </p>
               </header>
 
               <div className="stock-tabs" role="tablist" aria-label="Stok sekmeleri">

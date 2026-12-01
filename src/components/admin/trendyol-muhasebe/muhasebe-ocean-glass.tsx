@@ -374,9 +374,7 @@ export function MuhasebeOceanGlass({
               <header className="ocean-glass-head">
                 <h1>Muhasebe</h1>
                 <p className="ocean-glass-summary stock-muted">
-                  {mainTab === "satislar"
-                    ? (data?.periodLabel ?? "Satışlar")
-                    : "Faturalar · kesilmemiş kuyruk"}
+                  {mainTab === "satislar" ? (data?.periodLabel ?? "") : "Faturalar"}
                 </p>
               </header>
 
@@ -471,10 +469,6 @@ export function MuhasebeOceanGlass({
                         onToggle={(e) => setSourceOpen((e.target as HTMLDetailsElement).open)}
                       >
                         <summary>Veri kaynağı</summary>
-                        <p className="mt-2 stock-muted">
-                          Son senkron: {new Date(data.syncedAt).toLocaleString("tr-TR")} · {data.source}
-                        </p>
-                        <p className="muh-note">{data.coverageNote}</p>
                         <ul className="mt-2">
                           <li>Satıcı indirimi: {money(data.totals.saticiIndirimi)}</li>
                           <li>İade: {money(data.totals.iade)}</li>
@@ -487,10 +481,7 @@ export function MuhasebeOceanGlass({
                       <section className="muh-section">
                         <h2>Günlük dağılım</h2>
                         {!hasChart ? (
-                          <p className="stock-muted">
-                            Bu dönemde satır yok. Dönemi genişletin veya Trendyol sipariş senkronunu
-                            kontrol edin.
-                          </p>
+                          <p className="stock-muted">Satır yok</p>
                         ) : (
                           <>
                             <div className="muh-chart" aria-hidden>
@@ -549,8 +540,6 @@ export function MuhasebeOceanGlass({
                     ))}
                   </div>
 
-                  {setupNote ? <p className="muh-note mb-2">{setupNote}</p> : null}
-                  {invoiceNote ? <p className="stock-muted mb-2">{invoiceNote}</p> : null}
                   {robomLookupNote ? (
                     <p
                       className={cn(
