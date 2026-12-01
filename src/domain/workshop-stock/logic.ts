@@ -24,6 +24,7 @@ export function emptyWorkshopStock(): WorkshopStockState {
     recipes: [],
     packagingRecipes: [],
     finishedByVariant: {},
+    partStockByVariant: {},
     movements: [],
     productionRuns: [],
     packedPackages: [],
@@ -121,6 +122,19 @@ export function hydrateWorkshopStock(raw: unknown): WorkshopStockState {
     packagingRecipes: Array.isArray(row.packagingRecipes) ? row.packagingRecipes : [],
     finishedByVariant:
       row.finishedByVariant && typeof row.finishedByVariant === "object" ? row.finishedByVariant : {},
+    partStockByVariant:
+      row.partStockByVariant && typeof row.partStockByVariant === "object"
+        ? Object.fromEntries(
+            Object.entries(row.partStockByVariant).map(([key, parts]) => [
+              key,
+              parts && typeof parts === "object"
+                ? Object.fromEntries(
+                    Object.entries(parts).map(([partId, qty]) => [partId, asFiniteInt(qty)]),
+                  )
+                : {},
+            ]),
+          )
+        : {},
     movements: Array.isArray(row.movements) ? row.movements : [],
     productionRuns: Array.isArray(row.productionRuns) ? row.productionRuns : [],
     packedPackages: Array.isArray(row.packedPackages) ? row.packedPackages : [],
@@ -463,6 +477,82 @@ export function adjustFinished(
     },
     error: null,
   };
+}
+
+/** İkili reçetede sayılacak parçalar (large/small/pair veya 2+ bileşen). */
+export function dualRecipeParts(recipe: ProductRecipe | undefined): NonNullable<ProductRecipe["components"]> {
+  if (!recipe?.components?.length) return [];
+  const parts = recipe.components.filter(
+    (part) => part.role === "large" || part.role === "small" || part.role === "pair",
+  );
+  if (parts.length >= 2) return parts;
+  if (recipe.components.length >= 2) return recipe.components;
+  return [];
+}
+
+export function isDualRecipe(recipe: ProductRecipe | undefined): boolean {
+  return dualRecipeParts(recipe).length >= 2;
+}
+
+/**
+ * İkili ürün parçası +/−. Her parçadan en az 1 olunca 1 bitmiş ürüne çevirir (filament düşümü dahil).
+ */
+export function adjustPartStock(
+  state: WorkshopStockState,
+  input: {
+    variantKey: string;
+    componentId: string;
+    delta: number;
+    note?: string;
+    at?: string;
+  },
+): { state: WorkshopStockState; error: string | null; completed: number } {
+  const key = input.variantKey.trim();
+  const partId = input.componentId.trim();
+  if (!key || !partId) return { state, error: "Parça gerekli.", completed: 0 };
+  const recipe = state.recipes.find((item) => item.variantKey === key);
+  const parts = dualRecipeParts(recipe);
+  if (parts.length < 2) return { state, error: "Bu ürün ikili değil.", completed: 0 };
+  if (!parts.some((part) => part.id === partId)) {
+    return { state, error: "Parça bulunamadı.", completed: 0 };
+  }
+
+  const currentParts = { ...(state.partStockByVariant[key] ?? {}) };
+  for (const part of parts) {
+    if (currentParts[part.id] == null) currentParts[part.id] = 0;
+  }
+  const nextPart = Math.max(0, asFiniteInt(currentParts[partId]) + Math.trunc(input.delta));
+  currentParts[partId] = nextPart;
+
+  let working: WorkshopStockState = {
+    ...state,
+    partStockByVariant: { ...state.partStockByVariant, [key]: currentParts },
+  };
+  let completed = 0;
+
+  while (parts.every((part) => asFiniteInt(working.partStockByVariant[key]?.[part.id]) >= 1)) {
+    const afterConsume = { ...(working.partStockByVariant[key] ?? {}) };
+    for (const part of parts) {
+      afterConsume[part.id] = Math.max(0, asFiniteInt(afterConsume[part.id]) - 1);
+    }
+    working = {
+      ...working,
+      partStockByVariant: { ...working.partStockByVariant, [key]: afterConsume },
+    };
+    const produced = adjustFinishedWithRecipe(working, {
+      variantKey: key,
+      mode: "delta",
+      quantity: 1,
+      note: input.note?.trim() || "İkili parça tamamlandı",
+      at: input.at,
+      runId: `part-complete-${key}-${Date.now()}-${completed}`,
+    });
+    if (produced.error) return { state: working, error: produced.error, completed };
+    working = produced.state;
+    completed += 1;
+  }
+
+  return { state: working, error: null, completed };
 }
 
 /**

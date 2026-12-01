@@ -16,6 +16,7 @@ import { applyOpeningFilamentCount } from "@/domain/workshop-stock/opening-filam
 import { buildCatalogInventoryRows } from "@/domain/workshop-stock/inventory";
 import {
   adjustFinishedWithRecipe,
+  adjustPartStock,
   buildRailAlerts,
   buildShortageAlerts,
   buildVariantCoverage,
@@ -248,6 +249,16 @@ export async function POST(request: Request) {
           quantity: Number(body.quantity ?? 0),
           note: typeof body.note === "string" ? body.note : undefined,
           runId: typeof body.runId === "string" ? body.runId : undefined,
+        });
+        if (result.error) throw new Error(result.error);
+        return result.state;
+      }
+      if (action === "partStock") {
+        const result = adjustPartStock(current, {
+          variantKey: String(body.variantKey ?? ""),
+          componentId: String(body.componentId ?? ""),
+          delta: Number(body.delta ?? 0),
+          note: typeof body.note === "string" ? body.note : undefined,
         });
         if (result.error) throw new Error(result.error);
         return result.state;

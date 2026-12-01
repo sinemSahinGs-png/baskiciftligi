@@ -84,8 +84,6 @@ export function StockOceanGlass() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<InventoryFilter>("all");
   const [detailKey, setDetailKey] = useState<string | null>(null);
-  const [recountKey, setRecountKey] = useState<string | null>(null);
-  const [recountValue, setRecountValue] = useState("");
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [reconcileOpen, setReconcileOpen] = useState(false);
 
@@ -376,146 +374,198 @@ export function StockOceanGlass() {
                     </div>
                   ) : null}
 
-                  <div className="stock-table is-simple">
+                  <div className="stock-table is-simple stock-pack-table">
                     <div className="stock-cols" aria-hidden>
                       <span>Ürün</span>
-                      <span className="text-right">30 gün satış</span>
-                      <span className="text-right">Elde</span>
-                      <span className="text-right">İşlem</span>
+                      <span>Elde / Hedef</span>
+                      <span>Parça</span>
+                      <span>İşlem</span>
                     </div>
-                    <div>
+                    <div className="stock-pack-list">
                       {loading ? (
                         <p className="stock-muted p-4">Ürünler yükleniyor…</p>
                       ) : products.length === 0 ? (
-                        <p className="stock-muted p-4">Gösterilecek ürün yok.</p>
+                        <p className="stock-muted p-4">Ürün yok</p>
                       ) : (
-                        products.map((row) => (
-                          <article key={row.variantKey} className="stock-row">
-                            <div className="stock-product">
-                              <SafeThumb src={row.imageUrl} className="stock-thumb" />
-                              <div className="stock-copy">
-                                <button
-                                  type="button"
-                                  className="text-left"
-                                  onClick={() =>
-                                    setDetailKey((key) =>
-                                      key === row.variantKey ? null : row.variantKey,
-                                    )
-                                  }
-                                >
-                                  <strong>{row.name}</strong>
-                                </button>
-                                {row.variantLabel ? <span>{row.variantLabel}</span> : null}
-                                {row.recipeMissing ? <em>{row.recipeStatusLabel}</em> : null}
-                                {row.hasConflicts ? <em>Çakışma incelemesi bekliyor</em> : null}
-                                {row.productionNeeded ? (
-                                  <em>{row.shortage} üretim gerekli</em>
-                                ) : null}
-                              </div>
-                            </div>
-                            <p className="stock-num">
-                              {row.sales30d == null ? "—" : row.sales30d}
-                            </p>
-                            <p className="stock-num">{row.physical}</p>
-                            <div className="stock-ops">
-                              <button
-                                type="button"
-                                className="stock-step"
-                                disabled={busy || row.physical <= 0}
-                                aria-label={`${row.name} stok adedini azalt`}
-                                onClick={() =>
-                                  void post(
-                                    {
-                                      action: "finished",
-                                      variantKey: row.variantKey,
-                                      mode: "delta",
-                                      quantity: -1,
-                                    },
-                                    "Stok güncellendi.",
-                                  )
-                                }
-                              >
-                                <Minus className="size-4" strokeWidth={2.6} />
-                              </button>
-                              <button
-                                type="button"
-                                className="stock-step"
-                                disabled={busy}
-                                aria-label={`${row.name} stok adedini artır`}
-                                onClick={() =>
-                                  void post(
-                                    {
-                                      action: "finished",
-                                      variantKey: row.variantKey,
-                                      mode: "delta",
-                                      quantity: 1,
-                                    },
-                                    "Stok güncellendi.",
-                                  )
-                                }
-                              >
-                                <Plus className="size-4" strokeWidth={2.6} />
-                              </button>
-                              <button
-                                type="button"
-                                className="stock-btn"
-                                onClick={() => {
-                                  setRecountKey(row.variantKey);
-                                  setRecountValue(String(row.physical));
-                                }}
-                              >
-                                Sayımı düzelt
-                              </button>
-                            </div>
-                            {recountKey === row.variantKey ? (
-                              <div className="stock-detail" style={{ gridColumn: "1 / -1" }}>
-                                <form
-                                  className="stock-form-actions"
-                                  onSubmit={(event) => {
-                                    event.preventDefault();
-                                    void post(
-                                      {
-                                        action: "finished",
-                                        variantKey: row.variantKey,
-                                        mode: "count",
-                                        quantity: Number(recountValue),
-                                        note: "Sayımı düzelt",
-                                      },
-                                      "Sayım kaydedildi.",
-                                    ).then(() => setRecountKey(null));
-                                  }}
-                                >
-                                  <input
-                                    className="stock-input w-28"
-                                    type="number"
-                                    min="0"
-                                    value={recountValue}
-                                    onChange={(event) => setRecountValue(event.target.value)}
-                                    aria-label="Yeni fiziksel adet"
-                                  />
-                                  <button className="stock-btn is-primary" disabled={busy} type="submit">
-                                    Kaydet
-                                  </button>
+                        products.map((row) => {
+                          const title = row.variantLabel
+                            ? `${row.name} · ${row.variantLabel}`
+                            : row.name;
+                          const target = Math.max(row.demand, row.physical);
+                          const fill =
+                            target > 0
+                              ? Math.min(100, Math.round((row.physical / target) * 100))
+                              : row.physical > 0
+                                ? 100
+                                : 0;
+                          const complete = row.demand > 0 && row.physical >= row.demand;
+                          return (
+                            <article
+                              key={row.variantKey}
+                              className={cn(
+                                "stock-pack-row",
+                                detail?.variantKey === row.variantKey && "is-selected",
+                                complete && "is-complete",
+                              )}
+                            >
+                              <div className="stock-product">
+                                <SafeThumb src={row.imageUrl} className="stock-thumb" />
+                                <div className="stock-copy">
                                   <button
-                                    className="stock-btn"
                                     type="button"
-                                    onClick={() => setRecountKey(null)}
+                                    className="text-left"
+                                    onClick={() =>
+                                      setDetailKey((key) =>
+                                        key === row.variantKey ? null : row.variantKey,
+                                      )
+                                    }
                                   >
-                                    Vazgeç
+                                    <strong>{title}</strong>
                                   </button>
-                                </form>
+                                  {row.productionNeeded ? <em>{row.shortage} eksik</em> : null}
+                                </div>
                               </div>
-                            ) : null}
-                            {detail?.variantKey === row.variantKey ? (
-                              <ProductDetail
-                                row={row}
-                                stock={stock}
-                                busy={busy}
-                                onSave={(payload, message) => void post(payload, message)}
-                              />
-                            ) : null}
-                          </article>
-                        ))
+
+                              <div className="stock-meter-block">
+                                <strong>
+                                  {row.physical}
+                                  {row.demand > 0 ? ` / ${row.demand}` : ""}
+                                </strong>
+                                <div className="stock-pack-bar" aria-hidden>
+                                  <span style={{ width: `${fill}%` }} />
+                                </div>
+                              </div>
+
+                              <div className="stock-part-stack">
+                                {row.isDual && row.parts.length >= 2 ? (
+                                  row.parts.map((part) => (
+                                    <div key={part.id} className="stock-part-row">
+                                      <span>{part.colorHint || part.label}</span>
+                                      <strong>{part.stock}</strong>
+                                      <button
+                                        type="button"
+                                        className="stock-step"
+                                        disabled={busy || part.stock <= 0}
+                                        aria-label={`${part.label} azalt`}
+                                        onClick={() =>
+                                          void post(
+                                            {
+                                              action: "partStock",
+                                              variantKey: row.variantKey,
+                                              componentId: part.id,
+                                              delta: -1,
+                                            },
+                                            "Parça güncellendi.",
+                                          )
+                                        }
+                                      >
+                                        <Minus className="size-3.5" strokeWidth={2.6} />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="stock-step"
+                                        disabled={busy}
+                                        aria-label={`${part.label} artır`}
+                                        onClick={() =>
+                                          void post(
+                                            {
+                                              action: "partStock",
+                                              variantKey: row.variantKey,
+                                              componentId: part.id,
+                                              delta: 1,
+                                            },
+                                            "Parça güncellendi.",
+                                          )
+                                        }
+                                      >
+                                        <Plus className="size-3.5" strokeWidth={2.6} />
+                                      </button>
+                                    </div>
+                                  ))
+                                ) : (
+                                  <span className="stock-muted">—</span>
+                                )}
+                              </div>
+
+                              <div className="stock-ops">
+                                {!row.isDual ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="stock-step"
+                                      disabled={busy || row.physical <= 0}
+                                      aria-label={`${row.name} stok azalt`}
+                                      onClick={() =>
+                                        void post(
+                                          {
+                                            action: "finished",
+                                            variantKey: row.variantKey,
+                                            mode: "delta",
+                                            quantity: -1,
+                                          },
+                                          "Stok güncellendi.",
+                                        )
+                                      }
+                                    >
+                                      <Minus className="size-4" strokeWidth={2.6} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="stock-step"
+                                      disabled={busy}
+                                      aria-label={`${row.name} stok artır`}
+                                      onClick={() =>
+                                        void post(
+                                          {
+                                            action: "finished",
+                                            variantKey: row.variantKey,
+                                            mode: "delta",
+                                            quantity: 1,
+                                          },
+                                          "Stok güncellendi.",
+                                        )
+                                      }
+                                    >
+                                      <Plus className="size-4" strokeWidth={2.6} />
+                                    </button>
+                                  </>
+                                ) : (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="stock-step"
+                                      disabled={busy || row.physical <= 0}
+                                      aria-label={`${row.name} bitmiş stok azalt`}
+                                      onClick={() =>
+                                        void post(
+                                          {
+                                            action: "finished",
+                                            variantKey: row.variantKey,
+                                            mode: "delta",
+                                            quantity: -1,
+                                          },
+                                          "Stok güncellendi.",
+                                        )
+                                      }
+                                    >
+                                      <Minus className="size-4" strokeWidth={2.6} />
+                                    </button>
+                                    <span className="stock-muted">bitmiş</span>
+                                  </>
+                                )}
+                              </div>
+
+                              {detail?.variantKey === row.variantKey ? (
+                                <ProductDetail
+                                  row={row}
+                                  stock={stock}
+                                  busy={busy}
+                                  onSave={(payload, message) => void post(payload, message)}
+                                />
+                              ) : null}
+                            </article>
+                          );
+                        })
                       )}
                     </div>
                   </div>

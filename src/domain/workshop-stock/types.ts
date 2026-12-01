@@ -159,6 +159,11 @@ export type WorkshopStockState = {
   recipes: ProductRecipe[];
   packagingRecipes: PackagingRecipe[];
   finishedByVariant: Record<string, number>;
+  /**
+   * İkili ürünlerde tamamlanmamış parça stokları.
+   * Örn. { [variantKey]: { large: 1, small: 0 } } — ikisi de ≥1 olunca 1 bitmiş ürüne döner.
+   */
+  partStockByVariant: Record<string, Record<string, number>>;
   movements: StockMovement[];
   productionRuns: ProductionRun[];
   packedPackages: PackConfirm[];

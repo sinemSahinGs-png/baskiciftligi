@@ -1,11 +1,18 @@
 import { isExcludedActiveVariant, recipeStatusLabel } from "@/domain/workshop-stock/import-recipes";
-import { recipeComplete } from "@/domain/workshop-stock/logic";
+import { dualRecipeParts, isDualRecipe, recipeComplete } from "@/domain/workshop-stock/logic";
 import type {
   RecipeStatus,
   SalesWindowMeta,
   VariantStockCoverage,
   WorkshopStockState,
 } from "@/domain/workshop-stock/types";
+
+export type CatalogPartStock = {
+  id: string;
+  label: string;
+  colorHint: string;
+  stock: number;
+};
 
 export type CatalogVariantRow = {
   variantKey: string;
@@ -27,6 +34,8 @@ export type CatalogVariantRow = {
   mappingVerified: boolean;
   hasConflicts: boolean;
   excludeActive: boolean;
+  isDual: boolean;
+  parts: CatalogPartStock[];
 };
 
 export type InventoryFilter = "all" | "out" | "produce" | "recipe";
@@ -69,6 +78,15 @@ export function buildCatalogInventoryRows(input: {
     const sales = input.salesMeta.available ? (input.salesByVariant[key] ?? 0) : null;
     const status = (recipe?.status ??
       (recipeComplete(recipe) ? "ready" : "recipe_missing")) as RecipeStatus;
+    const dual = isDualRecipe(recipe);
+    const parts = dual
+      ? dualRecipeParts(recipe).map((part) => ({
+          id: part.id,
+          label: part.label || part.colorHint || part.role,
+          colorHint: part.colorHint,
+          stock: input.state.partStockByVariant?.[key]?.[part.id] ?? 0,
+        }))
+      : [];
     const rowFields = {
       sales30d: sales,
       physical,
@@ -83,6 +101,8 @@ export function buildCatalogInventoryRows(input: {
       mappingVerified: Boolean(recipe?.mappingVerified),
       hasConflicts: Boolean(recipe?.conflicts?.length),
       excludeActive,
+      isDual: dual,
+      parts,
     };
     if (existing) {
       if (!existing.imageUrl && partial.imageUrl) existing.imageUrl = partial.imageUrl;

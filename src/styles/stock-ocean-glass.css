@@ -86,6 +86,102 @@
   grid-template-columns: var(--stock-cols-simple);
 }
 
+.ocean-glass.is-stock .stock-pack-table {
+  --stock-cols-simple: minmax(12rem, 1.5fr) 7.5rem minmax(9rem, 1fr) 7.5rem;
+}
+
+.ocean-glass.is-stock .stock-pack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.5rem 0.55rem 0.85rem;
+}
+
+.ocean-glass.is-stock .stock-pack-row {
+  display: grid;
+  grid-template-columns: var(--stock-cols-simple);
+  gap: 0.55rem;
+  align-items: center;
+  padding: 0.7rem 0.8rem;
+  border-radius: 14px;
+  border: 1px solid rgb(var(--og-accent-rgb) / 0.18);
+  background: rgb(10 32 24 / 0.92);
+}
+
+.ocean-glass.is-stock .stock-pack-row.is-selected {
+  border-color: rgb(var(--og-glow-rgb) / 0.7);
+  box-shadow: 0 0 0 1px rgb(var(--og-accent-rgb) / 0.35);
+}
+
+.ocean-glass.is-stock .stock-pack-row.is-complete {
+  background: linear-gradient(180deg, #127a58, #0a4b35);
+  border-color: #9ef6d4;
+}
+
+.ocean-glass.is-stock .stock-pack-row .stock-thumb {
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 12px;
+}
+
+.ocean-glass.is-stock .stock-pack-row .stock-copy strong {
+  font-size: 1.08rem;
+}
+
+.ocean-glass.is-stock .stock-meter-block {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.ocean-glass.is-stock .stock-meter-block strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ocean-glass.is-stock .stock-pack-bar {
+  width: 100%;
+  max-width: 6.2rem;
+  height: 0.32rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.35);
+  overflow: hidden;
+}
+
+.ocean-glass.is-stock .stock-pack-bar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--og-mid), var(--og-turquoise) 55%, var(--og-cyan));
+}
+
+.ocean-glass.is-stock .stock-part-stack {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.ocean-glass.is-stock .stock-part-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.6rem auto auto;
+  gap: 0.25rem;
+  align-items: center;
+  font-size: 0.82rem;
+}
+
+.ocean-glass.is-stock .stock-part-row strong {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ocean-glass.is-stock .stock-part-row .stock-step {
+  width: 2.1rem;
+  height: 2.1rem;
+  min-width: 2.1rem;
+  min-height: 2.1rem;
+}
+
+.ocean-glass.is-stock .stock-pack-row .stock-detail {
+  grid-column: 1 / -1;
+}
+
 .ocean-glass.is-stock .stock-cols {
   position: sticky;
   top: 0;

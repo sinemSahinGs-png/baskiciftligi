@@ -36,13 +36,18 @@ export const SHOP_PLA_SEALED_COUNTS: Record<string, number> = {
 
 export const SHOP_PLA_COUNT_IMPORT_ID = "shop-pla-sealed-2026-12-01";
 
+/** Normalize color for merge — keep "açık kahve" distinct from "kahve". */
+export function filamentColorKey(value: string) {
+  let key = value.trim().toLocaleLowerCase("tr-TR");
+  key = key.replaceAll("haki yeşil", "haki").replaceAll("haki yesil", "haki");
+  if (key.includes("açık") || key.includes("acik")) {
+    return key.replaceAll("kahverengi", "kahve");
+  }
+  return key.replaceAll("kahverengi", "kahve");
+}
+
 function colorKey(value: string) {
-  return value
-    .trim()
-    .toLocaleLowerCase("tr-TR")
-    .replaceAll("kahve", "kahverengi")
-    .replaceAll("haki yeşil", "haki")
-    .replaceAll("haki yesil", "haki");
+  return filamentColorKey(value);
 }
 
 function seedToFilament(seed: ShopFilamentSeed): Filament {
@@ -153,17 +158,112 @@ export function applyShopFilamentSealedCounts(
 
 /** Makara sayımını bir kez uygular; sonraki GET’lerde eldeki sayımı ezmez. */
 export function applyShopFilamentSealedCountsOnce(state: WorkshopStockState): WorkshopStockState {
-  const base = ensureShopFilaments(state);
-  if ((base.appliedOpeningImports ?? []).includes(SHOP_PLA_COUNT_IMPORT_ID)) return base;
+  const base = dedupeShopFilaments(state);
+  if ((base.appliedOpeningImports ?? []).includes(SHOP_PLA_COUNT_IMPORT_ID)) {
+    return dedupeShopFilaments(base);
+  }
   const counted = applyShopFilamentSealedCounts(base);
-  return {
+  return dedupeShopFilaments({
     ...counted,
     appliedOpeningImports: [...(counted.appliedOpeningImports ?? []), SHOP_PLA_COUNT_IMPORT_ID],
-  };
+  });
 }
 
 export function filamentDisplayName(item: Pick<Filament, "colorName" | "material">): string {
   const color = item.colorName.trim() || "Renk";
   const material = item.material.trim() || "PLA";
   return `${color} ${material}`;
+}
+
+function remapFilamentId(
+  state: WorkshopStockState,
+  fromId: string,
+  toId: string,
+): WorkshopStockState {
+  if (fromId === toId) return state;
+  return {
+    ...state,
+    recipes: state.recipes.map((recipe) => ({
+      ...recipe,
+      lines: recipe.lines.map((line) =>
+        line.filamentId === fromId ? { ...line, filamentId: toId } : line,
+      ),
+      components: recipe.components?.map((part) =>
+        part.filamentId === fromId ? { ...part, filamentId: toId } : part,
+      ),
+    })),
+    filamentReviewIds: (state.filamentReviewIds ?? []).map((id) => (id === fromId ? toId : id)),
+  };
+}
+
+/**
+ * Aynı renk PLA satırlarını tek shop kaydında birleştirir (Siyah×2, Kahve×3 vb.).
+ */
+export function dedupeShopFilaments(state: WorkshopStockState): WorkshopStockState {
+  const base = ensureShopFilaments(state);
+  const pla = base.filaments.filter(
+    (item) => item.material.trim().toLocaleLowerCase("tr-TR") === "pla",
+  );
+  const other = base.filaments.filter(
+    (item) => item.material.trim().toLocaleLowerCase("tr-TR") !== "pla",
+  );
+  const groups = new Map<string, Filament[]>();
+  for (const item of pla) {
+    const key = colorKey(item.colorName);
+    const list = groups.get(key) ?? [];
+    list.push(item);
+    groups.set(key, list);
+  }
+
+  let working = base;
+  const kept: Filament[] = [];
+  let changed = false;
+
+  for (const [, rows] of groups) {
+    if (rows.length === 1) {
+      kept.push(rows[0]!);
+      continue;
+    }
+    changed = true;
+    const preferred =
+      rows.find((item) => item.id.startsWith("octo-pla-")) ??
+      [...rows].sort((a, b) => filamentAvailableGrams(b) - filamentAvailableGrams(a))[0]!;
+    const seed = SHOP_PLA_FILAMENTS.find((row) => colorKey(row.colorName) === colorKey(preferred.colorName));
+    const survivorId = seed?.id ?? preferred.id;
+    let sealed = 0;
+    let open = 0;
+    let purchaseTotal = 0;
+    let hasPurchase = false;
+    for (const row of rows) {
+      sealed += Math.max(0, Math.round(row.sealedSpools));
+      open += Math.max(0, Math.round(row.openGrams));
+      if (row.purchaseTotalTry != null && Number.isFinite(row.purchaseTotalTry)) {
+        purchaseTotal += Number(row.purchaseTotalTry);
+        hasPurchase = true;
+      }
+      if (row.id !== survivorId) {
+        working = remapFilamentId(working, row.id, survivorId);
+      }
+    }
+    kept.push(
+      syncGrams({
+        ...preferred,
+        id: survivorId,
+        colorName: seed?.colorName ?? preferred.colorName,
+        colorHex: seed?.colorHex || preferred.colorHex,
+        imagePath: seed?.imagePath ?? preferred.imagePath,
+        spoolSku: survivorId.toUpperCase(),
+        sealedSpools: sealed,
+        openGrams: open,
+        purchaseTotalTry: hasPurchase ? purchaseTotal : preferred.purchaseTotalTry,
+      }),
+    );
+  }
+
+  if (!changed && kept.length === pla.length) return base;
+  return { ...working, filaments: [...kept, ...other] };
+}
+
+function filamentAvailableGrams(filament: Filament): number {
+  return syncGrams(filament).grams;
 }
