@@ -66,6 +66,8 @@ function NavLink({ row, pathname }: { row: NavRow; pathname: string }) {
   );
 }
 
+export type TrendyolNavTone = "amber" | "cyan" | "yellow" | "green" | "orange";
+
 export function TrendyolWorkspaceNav({
   variant = "layout",
   tone = "amber",
@@ -73,7 +75,7 @@ export function TrendyolWorkspaceNav({
   hideBrand = false,
 }: {
   variant?: "layout" | "page" | "hud";
-  tone?: "amber" | "cyan";
+  tone?: TrendyolNavTone;
   compact?: boolean;
   /** Stok konsolu: üst marka / kicker satırını gizle. */
   hideBrand?: boolean;
@@ -87,13 +89,13 @@ export function TrendyolWorkspaceNav({
       className={cn(
         "ty-scene-nav",
         `is-${variant}`,
-        tone === "cyan" && "is-cyan",
+        `is-${tone}`,
         hideBrand && "is-brandless",
       )}
     >
       {hideBrand ? null : (
         <p className="ty-nav-kicker">
-          {variant === "hud" ? (tone === "cyan" ? "OCTO STUDIO" : "Paketleme Lobisi") : "Konsol"}
+          {variant === "hud" ? "OCTO STUDIO" : "Konsol"}
         </p>
       )}
       <ul className="ty-nav-list">

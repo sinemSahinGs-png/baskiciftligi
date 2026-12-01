@@ -1,19 +1,8 @@
-/* Stock console — extends .ocean-glass chrome */
-
-.ocean-glass.is-stock {
-  --og-surface: #06191f;
-  --og-raised: #0d2830;
-  --og-cyan: #5defff;
-  --og-mint: #58ffd0;
-  --og-amber: #ffbc58;
-  --og-coral: #ff827a;
-  --og-text: #f0f9f9;
-  --og-muted: #adc6cb;
-}
+/* Stock console — extends .ocean-glass chrome (green theme vars live in packing-ocean-glass.css) */
 
 .ocean-glass.is-stock .ocean-glass-console {
   grid-template-columns: 13.2rem minmax(0, 1fr) minmax(18.5rem, 22rem);
-  background: linear-gradient(180deg, rgb(6 25 31 / 0.97), rgb(6 25 31 / 0.99));
+  background: linear-gradient(180deg, rgb(var(--og-deep-rgb) / 0.97), rgb(var(--og-deep-rgb) / 0.99));
 }
 
 .ocean-glass.is-stock .ty-scene-nav.is-brandless {
@@ -31,18 +20,18 @@
   min-height: 2.55rem;
   padding: 0.45rem 0.95rem;
   border-radius: 999px;
-  border: 1px solid rgb(93 239 255 / 0.22);
-  background: rgb(13 40 48 / 0.72);
+  border: 1px solid rgb(var(--og-accent-rgb) / 0.22);
+  background: rgb(var(--og-deep-rgb) / 0.72);
   color: var(--og-muted);
   font-weight: 700;
   font-size: 0.92rem;
 }
 
 .ocean-glass.is-stock .stock-tab.is-active {
-  color: #041316;
-  background: linear-gradient(180deg, #7af3ff 0%, #5defff 100%);
-  border-color: #c8ffff;
-  box-shadow: 0 0 18px rgb(93 239 255 / 0.35);
+  color: #041610;
+  background: linear-gradient(180deg, #7affc0 0%, #3dff9a 100%);
+  border-color: #b8ffd8;
+  box-shadow: 0 0 18px rgb(var(--og-accent-rgb) / 0.35);
 }
 
 .ocean-glass.is-stock .stock-toolbar {
@@ -58,7 +47,7 @@
 .ocean-glass.is-stock .stock-input {
   min-height: 2.55rem;
   border-radius: 12px;
-  border: 1px solid rgb(93 239 255 / 0.2);
+  border: 1px solid rgb(var(--og-accent-rgb) / 0.2);
   background: rgb(8 32 38 / 0.9);
   color: var(--og-text);
   padding: 0.45rem 0.75rem;
@@ -79,7 +68,7 @@
   flex-direction: column;
   border-radius: 18px;
   background: rgb(6 25 31 / 0.94);
-  box-shadow: inset 0 0 0 1px rgb(93 239 255 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(var(--og-accent-rgb) / 0.16);
   overflow: auto;
 }
 
@@ -107,15 +96,15 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   background: rgb(6 25 31 / 0.96);
-  border-bottom: 1px solid rgb(93 239 255 / 0.12);
+  border-bottom: 1px solid rgb(var(--og-accent-rgb) / 0.12);
 }
 
 .ocean-glass.is-stock .stock-row {
-  border-bottom: 1px solid rgb(93 239 255 / 0.08);
+  border-bottom: 1px solid rgb(var(--og-accent-rgb) / 0.08);
 }
 
 .ocean-glass.is-stock .stock-row:hover {
-  background: rgb(93 239 255 / 0.05);
+  background: rgb(var(--og-accent-rgb) / 0.05);
 }
 
 .ocean-glass.is-stock .stock-product {
@@ -132,7 +121,7 @@
   object-fit: cover;
   background: #0a3038;
   flex-shrink: 0;
-  box-shadow: inset 0 0 0 1px rgb(93 239 255 / 0.18);
+  box-shadow: inset 0 0 0 1px rgb(var(--og-accent-rgb) / 0.18);
 }
 
 .ocean-glass.is-stock .stock-copy {
@@ -189,7 +178,7 @@
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 999px;
-  border: 1px solid rgb(93 239 255 / 0.55);
+  border: 1px solid rgb(var(--og-accent-rgb) / 0.55);
   background: radial-gradient(circle at 35% 30%, #1a5a63, #0c343c 70%);
   color: #e8ffff;
   display: grid;
@@ -198,7 +187,7 @@
 }
 
 .ocean-glass.is-stock .stock-step:hover {
-  box-shadow: 0 0 14px rgb(93 239 255 / 0.35);
+  box-shadow: 0 0 14px rgb(var(--og-accent-rgb) / 0.35);
 }
 
 .ocean-glass.is-stock .stock-step:active {
@@ -211,15 +200,15 @@
 .ocean-glass.is-stock .stock-filter:focus-visible,
 .ocean-glass.is-stock .stock-btn:focus-visible,
 .ocean-glass.is-stock .stock-input:focus-visible {
-  outline: 2px solid #5defff;
+  outline: 2px solid var(--og-turquoise);
   outline-offset: 2px;
 }
 
 .ocean-glass.is-stock .stock-btn {
   min-height: 2.4rem;
   border-radius: 10px;
-  border: 1px solid rgb(93 239 255 / 0.28);
-  background: rgb(13 40 48 / 0.85);
+  border: 1px solid rgb(var(--og-accent-rgb) / 0.28);
+  background: rgb(var(--og-deep-rgb) / 0.85);
   color: var(--og-text);
   padding: 0.35rem 0.7rem;
   font-size: 0.78rem;
@@ -228,7 +217,7 @@
 
 .ocean-glass.is-stock .stock-btn.is-primary {
   background: linear-gradient(180deg, #1d6d78, #0f444d);
-  border-color: #5defff;
+  border-color: var(--og-turquoise);
 }
 
 .ocean-glass.is-stock .stock-rail {
@@ -242,8 +231,8 @@
 
 .ocean-glass.is-stock .stock-rail-card {
   border-radius: 16px;
-  border: 1px solid rgb(93 239 255 / 0.18);
-  background: rgb(13 40 48 / 0.88);
+  border: 1px solid rgb(var(--og-accent-rgb) / 0.18);
+  background: rgb(var(--og-deep-rgb) / 0.88);
   padding: 0.75rem 0.8rem;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
 }
@@ -355,8 +344,8 @@
   grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
   padding: 0.75rem;
   border-radius: 14px;
-  border: 1px solid rgb(93 239 255 / 0.14);
-  background: rgb(13 40 48 / 0.55);
+  border: 1px solid rgb(var(--og-accent-rgb) / 0.14);
+  background: rgb(var(--og-deep-rgb) / 0.55);
 }
 
 .ocean-glass.is-stock .stock-form-actions {
@@ -387,7 +376,7 @@
   margin-top: 0.55rem;
   padding: 0.7rem;
   border-radius: 12px;
-  border: 1px solid rgb(93 239 255 / 0.16);
+  border: 1px solid rgb(var(--og-accent-rgb) / 0.16);
   background: rgb(8 32 38 / 0.7);
 }
 
@@ -417,7 +406,7 @@
 .ocean-glass.is-stock .stock-drawer {
   border-radius: 14px;
   border: 1px solid rgb(255 188 88 / 0.28);
-  background: rgb(13 40 48 / 0.9);
+  background: rgb(var(--og-deep-rgb) / 0.9);
   padding: 0.55rem 0.7rem;
   margin-bottom: 0.55rem;
   max-height: 12rem;
@@ -427,7 +416,7 @@
 .ocean-glass.is-stock .stock-alert-summary {
   border-radius: 14px;
   border: 1px solid rgb(255 188 88 / 0.28);
-  background: rgb(13 40 48 / 0.78);
+  background: rgb(var(--og-deep-rgb) / 0.78);
   padding: 0.55rem 0.7rem;
 }
 
@@ -468,7 +457,7 @@
   justify-content: space-between;
   align-items: flex-start;
   padding: 0.45rem 0.2rem;
-  border-top: 1px solid rgb(93 239 255 / 0.1);
+  border-top: 1px solid rgb(var(--og-accent-rgb) / 0.1);
 }
 
 @media (max-width: 980px) {

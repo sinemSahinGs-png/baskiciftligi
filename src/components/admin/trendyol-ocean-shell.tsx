@@ -1,6 +1,9 @@
 "use client";
 
-import { TrendyolWorkspaceNav } from "@/components/admin/trendyol-workspace-nav";
+import {
+  TrendyolWorkspaceNav,
+  type TrendyolNavTone,
+} from "@/components/admin/trendyol-workspace-nav";
 import { cn } from "@/lib/utils";
 
 const BACKGROUNDS = {
@@ -11,10 +14,18 @@ const BACKGROUNDS = {
   barkod: "/images/admin/barcode-station-bg.jpg?v=station2",
 } as const;
 
+const NAV_TONE: Record<keyof typeof BACKGROUNDS, TrendyolNavTone> = {
+  packing: "yellow",
+  stock: "green",
+  siparisler: "orange",
+  barkod: "cyan",
+  muhasebe: "cyan",
+};
+
 export type TrendyolOceanTheme = keyof typeof BACKGROUNDS;
 
 /**
- * Shared Trendyol desktop shell: fixed 13.2rem cyan HUD outside the work scroller.
+ * Shared Trendyol desktop shell: fixed 13.2rem HUD outside the work scroller.
  * Only `.ty-ocean-work` scrolls on desktop.
  */
 export function TrendyolOceanShell({
@@ -44,7 +55,10 @@ export function TrendyolOceanShell({
           <div className="ocean-glass-halo" aria-hidden />
           <div className="ocean-glass-bevel" aria-hidden />
           <div className="ocean-glass-static" aria-hidden />
-          {theme === "packing" || theme === "stock" || theme === "muhasebe" ? (
+          {theme === "packing" ||
+          theme === "stock" ||
+          theme === "muhasebe" ||
+          theme === "siparisler" ? (
             <div className="ocean-glass-travel" aria-hidden>
               <span className="is-top" />
               <span className="is-bottom" />
@@ -57,7 +71,7 @@ export function TrendyolOceanShell({
             <aside className="ocean-glass-nav" data-ty-fixed-nav>
               <TrendyolWorkspaceNav
                 variant="hud"
-                tone="cyan"
+                tone={NAV_TONE[theme]}
                 compact
                 hideBrand={hideBrand}
               />

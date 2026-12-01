@@ -163,7 +163,7 @@ export function StockOceanGlass() {
 
           <section className="ocean-glass-console" aria-label="Stok konsolu">
             <aside className="ocean-glass-nav">
-              <TrendyolWorkspaceNav variant="hud" tone="cyan" compact hideBrand />
+              <TrendyolWorkspaceNav variant="hud" tone="green" compact hideBrand />
             </aside>
 
             <section className="ocean-glass-main">

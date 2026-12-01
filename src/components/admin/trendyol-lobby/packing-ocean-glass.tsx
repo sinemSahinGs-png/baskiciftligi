@@ -235,7 +235,7 @@ export function PackingOceanGlass({
 
           <section className="ocean-glass-console" aria-label="Paketleme konsolu">
           <aside className="ocean-glass-nav">
-            <TrendyolWorkspaceNav variant="hud" tone="cyan" compact />
+            <TrendyolWorkspaceNav variant="hud" tone="yellow" compact />
           </aside>
 
           <section

@@ -83,6 +83,48 @@
     0 0 22px rgb(255 182 77 / 0.48);
 }
 
+.ty-scene-nav.is-hud.is-yellow .ty-nav-row {
+  border-color: rgb(255 196 77 / 0.32);
+}
+
+.ty-scene-nav.is-hud.is-yellow .ty-nav-row.is-active {
+  color: #fff3d0;
+  background: rgb(40 28 8 / 0.88);
+  border-color: #ffc44d;
+  box-shadow:
+    inset 0 1px 0 rgb(255 230 168 / 0.4),
+    0 0 0 1px #ffc44d,
+    0 0 22px rgb(255 196 77 / 0.48);
+}
+
+.ty-scene-nav.is-hud.is-green .ty-nav-row {
+  border-color: rgb(61 255 154 / 0.28);
+}
+
+.ty-scene-nav.is-hud.is-green .ty-nav-row.is-active {
+  color: #d8ffe8;
+  background: rgb(8 32 22 / 0.88);
+  border-color: #3dff9a;
+  box-shadow:
+    inset 0 1px 0 rgb(184 255 216 / 0.4),
+    0 0 0 1px #3dff9a,
+    0 0 22px rgb(61 255 154 / 0.42);
+}
+
+.ty-scene-nav.is-hud.is-orange .ty-nav-row {
+  border-color: rgb(255 140 50 / 0.32);
+}
+
+.ty-scene-nav.is-hud.is-orange .ty-nav-row.is-active {
+  color: #ffe7c2;
+  background: rgb(40 20 8 / 0.88);
+  border-color: #ff8c32;
+  box-shadow:
+    inset 0 1px 0 rgb(255 208 160 / 0.4),
+    0 0 0 1px #ff8c32,
+    0 0 22px rgb(255 140 50 / 0.48);
+}
+
 .ty-scene-nav.is-hud .ty-nav-list-rest .ty-nav-row {
   min-height: 2.35rem;
   opacity: 0.92;
