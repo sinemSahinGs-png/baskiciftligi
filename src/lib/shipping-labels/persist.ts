@@ -9,7 +9,7 @@ import {
   hydratePrintVerification,
 } from "@/domain/shipping-labels/queue";
 import type { ShippingLabelState } from "@/domain/shipping-labels/types";
-import { isSupabaseConfigured } from "@/lib/env";
+import { forceLocalPersistence, isSupabaseConfigured } from "@/lib/env";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/admin";
 
 const STATE_ID = "default";
@@ -93,6 +93,12 @@ async function probeSupabaseBackend(): Promise<boolean> {
 export async function resolveShippingLabelBackend(): Promise<Backend> {
   if (resolvedBackend) return resolvedBackend;
 
+  // `next dev` + BC_FORCE_LOCAL_PERSISTENCE keeps barkod on .octo-data like before.
+  if (forceLocalPersistence) {
+    resolvedBackend = "local";
+    return resolvedBackend;
+  }
+
   if (isSupabaseConfigured) {
     try {
       if (await probeSupabaseBackend()) {
@@ -122,6 +128,8 @@ export async function resolveShippingLabelBackend(): Promise<Backend> {
 
 export async function shippingLabelsQueueIsDurable(): Promise<boolean> {
   const backend = await resolveShippingLabelBackend();
+  // Local disk is durable on the machine; only serverless ephemeral FS is not.
+  if (backend === "local") return process.env.NODE_ENV !== "production";
   return backend === "supabase";
 }
 

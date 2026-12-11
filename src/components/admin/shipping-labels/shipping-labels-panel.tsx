@@ -1017,9 +1017,9 @@ export function ShippingLabelsPanel() {
           </div>
         </div>
       </div>
-      {snapshot && !snapshot.durableQueue ? (
+      {snapshot && !snapshot.durableQueue && snapshot.source?.mode === "live" ? (
         <p className="station-hint is-warn">
-          Kuyruk bu ortamda kalıcı değil. Canlıda Supabase `shipping_label_state` migration gerekir.
+          Kuyruk bu ortamda kalıcı değil. Vercel’de Supabase `shipping_label_state` gerekir.
         </p>
       ) : null}
       {!secureOk ? (
