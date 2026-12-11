@@ -31,6 +31,8 @@ import {
   syncShippingLabelPackages,
   updateAutoPrint as persistAutoPrint,
 } from "@/lib/shipping-labels/local-store";
+import { shippingLabelsQueueIsDurable } from "@/lib/shipping-labels/persist";
+import { isTrendyolExpress } from "@/domain/shipping-labels/map-packages";
 import { isTrendyolConfigured, trendyolConfigFlags } from "@/providers/trendyol/client";
 import {
   fetchTrendyolExpressPackages,
@@ -107,8 +109,20 @@ export async function lookupByTracking(cargoTrackingNumber: string) {
   };
 }
 
+async function triggerAutoInvoiceAfterOrderSync() {
+  // Fire first invoice pass from order sync; never fail barkod refresh.
+  // Live issue/upload still gated by INVOICE_AUTO_LIVE (default off).
+  try {
+    const { runAutoInvoicePass } = await import("@/lib/invoices/auto-pipeline");
+    if ((process.env.INVOICE_AUTO_ENABLED || "").trim() !== "1") return;
+    await runAutoInvoicePass({ trigger: "shipping-sync", limit: 3 });
+  } catch {
+    // Invoice pipeline errors stay out of shipping-label UX.
+  }
+}
+
 export async function refreshShippingLabels(): Promise<ShippingLabelsRefresh> {
-  const durableQueue = process.env.NODE_ENV !== "production";
+  const durableQueue = await shippingLabelsQueueIsDurable();
   if (!isTrendyolConfigured()) {
     const current = await loadShippingLabelState();
     const incoming = demoPackagesForTick(current.demoTick);
@@ -116,6 +130,7 @@ export async function refreshShippingLabels(): Promise<ShippingLabelsRefresh> {
       dataMode: "demo",
       watchPackages: demoWatchPackagesForTick(current.demoTick),
     });
+    await triggerAutoInvoiceAfterOrderSync();
     return withLabelSummaries({
       state,
       demo: true,
@@ -143,6 +158,9 @@ export async function refreshShippingLabels(): Promise<ShippingLabelsRefresh> {
           { dataMode: "live", watchPackages: fetched.watchPackages },
         )
       : await loadShippingLabelState();
+    if (fetched.fresh && !fetched.rateLimited) {
+      await triggerAutoInvoiceAfterOrderSync();
+    }
     const waitSec = fetched.retryAfterMs ? Math.ceil(fetched.retryAfterMs / 1000) : null;
     return withLabelSummaries({
       state,
@@ -153,7 +171,9 @@ export async function refreshShippingLabels(): Promise<ShippingLabelsRefresh> {
         label: "Canlı Trendyol",
         apiStatus: fetched.httpStatus,
         rawOrderCount: fetched.rawOrderCount,
-        expressCount: fetched.packages.length,
+        expressCount: fetched.packages.filter((pkg) =>
+          isTrendyolExpress(pkg.cargoProviderName),
+        ).length,
         processingCount: fetched.processingCount,
         error: fetched.rateLimited
           ? `Trendyol 429; son başarılı liste gösteriliyor${waitSec ? ` (${waitSec} sn)` : ""}. Yeni baskı durdu.`

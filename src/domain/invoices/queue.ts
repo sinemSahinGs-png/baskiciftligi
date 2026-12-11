@@ -97,15 +97,31 @@ export function buildInvoiceQueue(input: {
       statusLabel: invoiceStatusLabel(status),
       trendyolInvoiceStatus,
       providerInvoiceId: local?.providerInvoiceId ?? null,
+      invoiceNumber: local?.invoiceNumber ?? null,
       invoiceLink: local?.invoiceLink ?? sortedPkgs.find((pkg) => pkg.invoiceLink)?.invoiceLink ?? null,
-      canRetryUpload:
-        Boolean(
+      lastError: local?.lastError ?? null,
+      canRetryUpload: Boolean(
+        (status === "yukleme_bekliyor" ||
+          status === "yukleme_basarisiz" ||
+          status === "fatura_kesildi") &&
           (local?.invoiceLink ||
-            sortedPkgs.find((pkg) => pkg.invoiceLink)?.invoiceLink) &&
-            (status === "yukleme_bekliyor" ||
-              status === "yukleme_basarisiz" ||
-              status === "fatura_kesildi"),
-        ),
+            sortedPkgs.find((pkg) => pkg.invoiceLink)?.invoiceLink ||
+            local?.pdfArtifactKey ||
+            local?.providerInvoiceId),
+      ),
+      canDownloadPdf: Boolean(
+        local?.pdfArtifactKey ||
+          (local?.providerInvoiceId &&
+            (local.provider === "sandbox" || local.provider === "ebelge")),
+      ),
+      canDownloadXml: Boolean(
+        local?.providerInvoiceId &&
+          (local.provider === "sandbox" || local.provider === "ebelge") &&
+          (status === "fatura_kesildi" ||
+            status === "trendyol_yuklendi" ||
+            status === "yukleme_bekliyor" ||
+            status === "yukleme_basarisiz"),
+      ),
       canOpenRobom: caps.robom.capabilities.open_dashboard.supported,
       canIssueLive: caps.canIssueLive || caps.canPreviewViaUiBridge,
       canPreviewViaUiBridge: caps.canPreviewViaUiBridge,

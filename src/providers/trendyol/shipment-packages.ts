@@ -1,7 +1,6 @@
 import "server-only";
 
 import {
-  isTrendyolExpress,
   mapAllShipmentPackagesPayload,
   mapShipmentPackagesPayload,
 } from "@/domain/shipping-labels/map-packages";
@@ -221,13 +220,12 @@ async function fetchTrendyolExpressPackagesUncached(): Promise<TrendyolExpressFe
     };
   }
 
+  // Picking + Created: all carriers (Yurtiçi, Aras, Express…).
+  // B1 prints cargoTrackingNumber as Code128 for any provider with a valid tracking no.
   const pickingAll = await fetchStatus(PROCESSING_STAGE_STATUS, false);
-  const created = await fetchStatus(NEW_STAGE_STATUS, true);
-  const expressPicking = pickingAll.packages.filter((pkg) =>
-    isTrendyolExpress(pkg.cargoProviderName),
-  );
+  const created = await fetchStatus(NEW_STAGE_STATUS, false);
   return {
-    packages: expressPicking,
+    packages: pickingAll.packages,
     allPicking: pickingAll.packages,
     watchPackages: created.packages,
     httpStatus: pickingAll.httpStatus,

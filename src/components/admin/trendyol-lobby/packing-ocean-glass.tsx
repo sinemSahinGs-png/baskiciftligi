@@ -20,6 +20,7 @@ import {
   type VariantTallyRow,
 } from "@/domain/shipping-labels/daily-variant-tally";
 import { nextHandoffBadges } from "@/domain/shipping-labels/handoff-urgency";
+import { expandPrepLinesForPacking } from "@/domain/shipping-labels/kit-contents";
 import {
   allocateDailyCountsToPackages,
   sortPrepCardsByCountReadiness,
@@ -352,9 +353,14 @@ export function PackingOceanGlass(_props: {
                     const fillPct = Math.round((packReady?.fillRatio ?? 0) * 100);
                     const countReady = packReady?.status === "ready";
                     const partial = packReady?.status === "partial";
-                    const titles = pkg.items.map((item) => lineTitle(item));
+                    const packingLines = expandPrepLinesForPacking(pkg.items);
+                    const titles = packingLines.map((item) => {
+                      const base = lineTitle(item);
+                      const qty = Math.max(1, item.quantity || 1);
+                      return qty > 1 ? `${base} ×${qty}` : base;
+                    });
                     const title =
-                      titles.length <= 2
+                      titles.length <= 3
                         ? titles.join(" · ")
                         : `${titles[0]} +${titles.length - 1}`;
                     const due =

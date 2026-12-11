@@ -1,6 +1,6 @@
 import { probeRobomCapabilities, type RobomCapabilityReport } from "@/domain/robom/capabilities";
 
-export type EBelgeProviderId = "robom" | "none";
+export type EBelgeProviderId = "robom" | "generic_http" | "sandbox" | "none";
 
 export type InvoiceProviderReport = {
   checkedAt: string;
@@ -38,9 +38,21 @@ export function probeInvoiceProviders(
 ): InvoiceProviderReport {
   const robom = probeRobomCapabilities(nowIso);
   const eBelgeConfigured = Boolean(
-    process.env.EBELGE_PROVIDER_API_URL?.trim() &&
-      process.env.EBELGE_PROVIDER_API_KEY?.trim(),
+    (process.env.EBELGE_PROVIDER_API_URL?.trim() &&
+      process.env.EBELGE_PROVIDER_API_KEY?.trim()) ||
+      process.env.EBELGE_PROVIDER?.trim() === "sandbox" ||
+      process.env.INVOICE_SANDBOX === "1",
   );
+  const eBelgeLive =
+    eBelgeConfigured &&
+    process.env.INVOICE_AUTO_LIVE === "1" &&
+    Boolean(process.env.EBELGE_PROVIDER_API_URL?.trim());
+  const eBelgeProviderId: EBelgeProviderId =
+    process.env.EBELGE_PROVIDER?.trim() === "sandbox" || process.env.INVOICE_SANDBOX === "1"
+      ? "sandbox"
+      : process.env.EBELGE_PROVIDER_API_URL?.trim()
+        ? "generic_http"
+        : "none";
 
   const missing: string[] = [];
   if (!robom.canIssueFromAdmin && !uiBridge?.loggedIn) {
@@ -50,16 +62,21 @@ export function probeInvoiceProviders(
   }
   if (!eBelgeConfigured) {
     missing.push(
-      "Alternatif e-belge: EBELGE_PROVIDER_API_URL + EBELGE_PROVIDER_API_KEY (belgeli issuance + durum uçları)",
+      "Robom’suz e-belge: EBELGE_PROVIDER_API_URL + EBELGE_PROVIDER_API_KEY + EBELGE_SELLER_VKN (veya test için EBELGE_PROVIDER=sandbox)",
     );
+  }
+  if (eBelgeConfigured && process.env.INVOICE_AUTO_ENABLED !== "1") {
+    missing.push("Otomatik kuyruk için INVOICE_AUTO_ENABLED=1");
+  }
+  if (eBelgeConfigured && process.env.INVOICE_AUTO_LIVE !== "1") {
+    missing.push("Canlı kesim+TY yükleme için INVOICE_AUTO_LIVE=1 (varsayılan kapalı)");
   }
 
   const activationSteps = [
-    "Windows’ta `npm run robom:bridge` çalıştırın; `POST /session/open` ile ayrı Chromium profili açılır.",
-    "Açılan pencerede Robom’a siz giriş yapın (CAPTCHA / 2FA elle).",
-    "İlk test: OCTO’da Fatura Kes → yalnızca taslak önizleme (kesim yok).",
-    "Gerçek kesim: köprüde ROBOM_BRIDGE_ALLOW_APPROVE=1 ve tek siparişte açık onay.",
-    "Trendyol yükleme doğrulaması: paket invoiceStatus=Invoiced (Robom yüklediyse) veya sendInvoiceLink.",
+    "Robom’suz otomatik: EBELGE_PROVIDER_API_URL + EBELGE_PROVIDER_API_KEY + EBELGE_SELLER_VKN (yetkili entegratör).",
+    "Test: EBELGE_PROVIDER=sandbox + INVOICE_AUTO_ENABLED=1 (canlı GIB/TY yok).",
+    "Canlı kesim+uploadInvoiceFile: INVOICE_AUTO_LIVE=1 (varsayılan kapalı) + CRON_SECRET.",
+    "Opsiyonel Robom UI: `npm run robom:bridge`, oturum, sonra önizleme / ROBOM_BRIDGE_ALLOW_APPROVE=1.",
   ];
 
   const canPreviewViaUiBridge = Boolean(uiBridge?.reachable);
@@ -85,13 +102,19 @@ export function probeInvoiceProviders(
     checkedAt: nowIso,
     robom,
     eBelge: {
-      provider: "none",
+      provider: eBelgeProviderId,
       configured: eBelgeConfigured,
-      canIssue: false,
+      canIssue: eBelgeLive || eBelgeProviderId === "sandbox",
       evidence: eBelgeConfigured
-        ? "Ortamda e-belge uç değişkenleri var; uygulama bağlayıcısı henüz yok."
-        : "Depoda yetkili e-belge entegratör kimliği yok.",
-      missing: missing.filter((row) => row.startsWith("Alternatif")),
+        ? eBelgeProviderId === "sandbox"
+          ? "Sandbox e-belge bağlayıcısı aktif (canlı GIB yok)."
+          : eBelgeLive
+            ? "Generic HTTP e-belge bağlayıcısı + INVOICE_AUTO_LIVE=1."
+            : "e-belge URL/KEY var; canlı kesim için INVOICE_AUTO_LIVE=1."
+        : "Yetkili e-belge kimliği yok (Robom dışı).",
+      missing: missing.filter(
+        (row) => row.includes("e-belge") || row.includes("INVOICE_AUTO"),
+      ),
     },
     canIssueLive,
     canPreviewViaUiBridge,

@@ -105,6 +105,28 @@ export function buyerNameFromShipment(row: Record<string, unknown>): string {
   return String(row.customerName ?? row.customerFullName ?? "").trim();
 }
 
+/** Short place line for 50×30 labels — district/city, not the full street. */
+export function buyerAddressLineFromShipment(row: Record<string, unknown>): string {
+  const bags = [row.shipmentAddress, row.deliveryAddress, row.invoiceAddress];
+  for (const bag of bags) {
+    const rec = asRecord(bag);
+    if (!rec) continue;
+    const district = String(rec.district ?? "").trim();
+    const city = String(rec.city ?? "").trim();
+    const neighborhood = String(rec.neighborhood ?? "").trim();
+    if (district && city) {
+      return district.toLocaleLowerCase("tr-TR") === city.toLocaleLowerCase("tr-TR")
+        ? city
+        : `${district} / ${city}`;
+    }
+    if (city) return neighborhood ? `${neighborhood} / ${city}` : city;
+    if (district) return district;
+    const full = String(rec.fullAddress ?? rec.address1 ?? "").trim();
+    if (full) return full;
+  }
+  return "";
+}
+
 function mapLine(line: unknown): PackageLine[] {
   const item = asRecord(line);
   if (!item) return [];
@@ -195,6 +217,7 @@ export function mapShipmentPackage(
     origin: "trendyol",
     lastDispatchAt: verifiedTimestampIso(row.agreedDeliveryDate),
     buyerName: buyerNameFromShipment(row),
+    buyerAddressLine: buyerAddressLineFromShipment(row),
     invoiceStatus,
     invoiceLink,
     totalPriceTry: packageTotalTry(row, linesRaw),

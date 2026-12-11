@@ -10,7 +10,10 @@ import {
 } from "@/domain/shipping-labels/prep";
 import { nextCourierAtMs } from "@/domain/shipping-labels/istanbul-clock";
 import { demoPackagesForTick } from "@/domain/shipping-labels/demo-fixtures";
-import { isProcessingStageStatus } from "@/domain/shipping-labels/map-packages";
+import {
+  isProcessingStageStatus,
+  isTrendyolExpress,
+} from "@/domain/shipping-labels/map-packages";
 import type { ExpressPackage, ShippingDataSource } from "@/domain/shipping-labels/types";
 import { loadShippingLabelState } from "@/lib/shipping-labels/local-store";
 import { enrichPackageLineImages } from "@/lib/shipping-labels/product-images";
@@ -44,6 +47,7 @@ function toPrepPackage(pkg: ExpressPackage): PrepPackage {
     lastDispatchAt: pkg.lastDispatchAt ?? null,
     origin: pkg.origin,
     buyerName: pkg.buyerName ?? "",
+    buyerAddressLine: pkg.buyerAddressLine ?? "",
     invoiceStatus: pkg.invoiceStatus ?? null,
     invoiceLink: pkg.invoiceLink ?? null,
     totalPriceTry: pkg.totalPriceTry ?? null,
@@ -89,7 +93,9 @@ export async function loadPrepBoard(nowMs = Date.now()): Promise<PrepBoardSnapsh
         credentials: trendyolConfigFlags(),
         apiStatus: fetched.httpStatus,
         rawOrderCount: fetched.rawOrderCount,
-        expressCount: fetched.packages.length,
+        expressCount: fetched.packages.filter((pkg) =>
+          isTrendyolExpress(pkg.cargoProviderName),
+        ).length,
         processingCount: incoming.length,
         error: fetched.rateLimited
           ? "Trendyol 429; son başarılı liste gösteriliyor."

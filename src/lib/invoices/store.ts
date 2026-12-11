@@ -96,6 +96,11 @@ export async function upsertInvoiceRecord(
         patch.invoiceNumber !== undefined ? patch.invoiceNumber : (prev?.invoiceNumber ?? null),
       invoiceLink:
         patch.invoiceLink !== undefined ? patch.invoiceLink : (prev?.invoiceLink ?? null),
+      pdfArtifactKey:
+        patch.pdfArtifactKey !== undefined
+          ? patch.pdfArtifactKey
+          : (prev?.pdfArtifactKey ?? null),
+      ettn: patch.ettn !== undefined ? patch.ettn : (prev?.ettn ?? null),
       issuedAt: patch.issuedAt !== undefined ? patch.issuedAt : (prev?.issuedAt ?? null),
       uploadedAt: patch.uploadedAt !== undefined ? patch.uploadedAt : (prev?.uploadedAt ?? null),
       lastError: patch.lastError !== undefined ? patch.lastError : (prev?.lastError ?? null),

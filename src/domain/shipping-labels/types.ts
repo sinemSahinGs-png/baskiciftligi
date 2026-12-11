@@ -50,6 +50,8 @@ export type ExpressPackage = {
   lastDispatchAt: string | null;
   /** Authorized Trendyol shipment/invoice name when the API sends it. */
   buyerName: string;
+  /** Compact delivery place for B1 labels, e.g. "Kadıköy / İstanbul". */
+  buyerAddressLine?: string;
   /** 50×30 short product line, catalog-derived. */
   labelSummary?: string;
   /**
@@ -105,6 +107,10 @@ export type PrintJob = {
   mode: PrintMode;
   claimedBy: string | null;
   claimedUntil: number | null;
+  /** Captured at enqueue so auto-print does not race React/package state. */
+  buyerName?: string;
+  buyerAddressLine?: string;
+  productLine?: string;
 };
 
 export type ShippingLabelSettings = {

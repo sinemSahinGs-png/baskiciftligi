@@ -10,6 +10,9 @@ export type SalesLineInput = {
   orderDate: string;
   trendyolStatus: string;
   items: PackageLine[];
+  /** Trendyol agreedDeliveryDate when present — termin analizi için. */
+  lastDispatchAt?: string | null;
+  totalPriceTry?: number | null;
 };
 
 export type SalesWindowResult = {

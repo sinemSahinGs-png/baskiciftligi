@@ -17,6 +17,7 @@ export const REQUIRED_MIGRATION_VERSIONS = [
   "20260820090000",
   "20260820100000",
   "20260902120000",
+  "20261202020000",
 ] as const;
 
 export const REQUIRED_PUBLIC_TABLES = [
@@ -48,6 +49,7 @@ export const REQUIRED_STORAGE_BUCKETS = [
   "catalog-media",
   "model-uploads",
   "manufacturing-objects",
+  "invoice-artifacts",
 ] as const;
 
 export const STAFF_ROLES = [

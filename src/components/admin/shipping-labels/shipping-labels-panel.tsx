@@ -21,6 +21,8 @@ import {
 } from "@/components/admin/shipping-labels/auto-print-store";
 import { syncB1RuntimeState } from "@/components/admin/shipping-labels/b1-print-runtime";
 import {
+  B1_TEST_BUYER_ADDRESS,
+  B1_TEST_BUYER_NAME,
   B1_TEST_PRODUCT_LINE,
   B1_TEST_TRACKING,
   b1Printer,
@@ -95,6 +97,20 @@ export function ShippingLabelsPanel() {
   const [manualBusy, setManualBusy] = useState(false);
   const [flashPrintedId, setFlashPrintedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [mobileStation, setMobileStation] = useState(false);
+  const [secureOk, setSecureOk] = useState(true);
+
+  useEffect(() => {
+    const syncViewport = () => {
+      const narrow = window.matchMedia("(max-width: 720px)").matches;
+      const coarse = window.matchMedia("(pointer: coarse)").matches;
+      setMobileStation(narrow || coarse);
+      setSecureOk(window.isSecureContext);
+    };
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    return () => window.removeEventListener("resize", syncViewport);
+  }, []);
 
   const load = useCallback(async () => {
     const response = await fetch("/api/admin/shipping-labels", { cache: "no-store" });
@@ -186,7 +202,14 @@ export function ShippingLabelsPanel() {
     });
     const json = (await response.json()) as {
       state?: ShippingLabelState;
-      job?: { packageId: string; cargoTrackingNumber: string; mode: "auto" | "manual" } | null;
+      job?: {
+        packageId: string;
+        cargoTrackingNumber: string;
+        mode: "auto" | "manual";
+        buyerName?: string;
+        buyerAddressLine?: string;
+        productLine?: string;
+      } | null;
       error?: string;
       done?: boolean;
       packageId?: string | null;
@@ -402,7 +425,18 @@ export function ShippingLabelsPanel() {
           phase: "sending",
           detail: `Paket ${job.packageId} B1’e gönderiliyor.`,
         });
-        const result = await b1Printer.printTracking(job.cargoTrackingNumber);
+        // Prefer claim response packages + job snapshot — React snapshot can lag new orders.
+        const packages = json.state?.packages ?? snapshot?.state.packages ?? [];
+        const jobPkg =
+          packages.find((item) => item.packageId === job.packageId) ??
+          packages.find((item) => item.cargoTrackingNumber === job.cargoTrackingNumber) ??
+          null;
+        const result = await b1Printer.printTracking(
+          job.cargoTrackingNumber,
+          job.productLine?.trim() || productLineFor(jobPkg),
+          job.buyerName?.trim() || jobPkg?.buyerName?.trim() || "",
+          job.buyerAddressLine?.trim() || jobPkg?.buyerAddressLine?.trim() || "",
+        );
         await applyB1Result(job.cargoTrackingNumber, job, result);
         if (result.waitPrinter) {
           setOp({
@@ -742,7 +776,12 @@ export function ShippingLabelsPanel() {
       detail: `${tracking} B1’e gönderiliyor.`,
     });
     try {
-      const result = await b1Printer.printTracking(tracking, productLineFor(pkg));
+      const result = await b1Printer.printTracking(
+        tracking,
+        productLineFor(pkg),
+        pkg?.buyerName?.trim() || "",
+        pkg?.buyerAddressLine?.trim() || "",
+      );
       if (result.waitPrinter) {
         setOp({
           packageId: pkg?.packageId ?? null,
@@ -820,7 +859,12 @@ export function ShippingLabelsPanel() {
       phase: "sending",
       detail: `Test etiketi ${B1_TEST_TRACKING} basılıyor.`,
     });
-    const result = await b1Printer.printTracking(B1_TEST_TRACKING, B1_TEST_PRODUCT_LINE);
+    const result = await b1Printer.printTracking(
+      B1_TEST_TRACKING,
+      B1_TEST_PRODUCT_LINE,
+      B1_TEST_BUYER_NAME,
+      B1_TEST_BUYER_ADDRESS,
+    );
     if (result.waitPrinter) {
       setOp({ packageId: null, phase: "waiting", detail: result.error ?? "B1 bağlı değil." });
       setError(result.error ?? "B1 bağlı değil. B1’i bağla.");
@@ -880,7 +924,7 @@ export function ShippingLabelsPanel() {
   }, [runBlocker]);
 
   return (
-    <div className="station-desk">
+    <div className={cn("station-desk", mobileStation && "is-mobile")}>
       <header className="station-title">
         <Barcode className="station-title-mark" aria-hidden />
         <h1>Barkod İstasyonu</h1>
@@ -892,18 +936,20 @@ export function ShippingLabelsPanel() {
             onClick={() => void printUnprintedThenAuto()}
           >
             <Printer className="size-4" />
-            Yazdırılmayanları yazdır
+            {mobileStation ? "Hepsini bas" : "Yazdırılmayanları yazdır"}
             {remaining.length > 0 ? ` (${remaining.length})` : ""}
           </button>
-          <button
-            type="button"
-            className="station-pill-btn"
-            disabled={remaining.length === 0}
-            onClick={() => void queueUnprinted()}
-          >
-            Basılmamışları koy
-            {remaining.length > 0 ? ` (${remaining.length})` : ""}
-          </button>
+          {!mobileStation ? (
+            <button
+              type="button"
+              className="station-pill-btn"
+              disabled={remaining.length === 0}
+              onClick={() => void queueUnprinted()}
+            >
+              Basılmamışları koy
+              {remaining.length > 0 ? ` (${remaining.length})` : ""}
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -922,12 +968,18 @@ export function ShippingLabelsPanel() {
         </label>
         <button type="button" className="station-pill-btn is-cyan" onClick={() => void connectB1()}>
           <Bluetooth className="size-4" />
-          Bluetooth
+          {mobileStation ? "B1 bağla" : "Bluetooth"}
         </button>
-        <button type="button" className="station-pill-btn is-cyan" onClick={() => void connectB1Usb()}>
-          <Cable className="size-4" />
-          Kablo
-        </button>
+        {!mobileStation ? (
+          <button
+            type="button"
+            className="station-pill-btn is-cyan"
+            onClick={() => void connectB1Usb()}
+          >
+            <Cable className="size-4" />
+            Kablo
+          </button>
+        ) : null}
         <button
           type="button"
           className="station-pill-btn"
@@ -965,6 +1017,16 @@ export function ShippingLabelsPanel() {
           </div>
         </div>
       </div>
+      {snapshot && !snapshot.durableQueue ? (
+        <p className="station-hint is-warn">
+          Kuyruk bu ortamda kalıcı değil. Canlıda Supabase `shipping_label_state` migration gerekir.
+        </p>
+      ) : null}
+      {!secureOk ? (
+        <p className="station-hint is-warn">
+          Bu sayfa güvenli bağlamda değil — B1 Bluetooth/USB için HTTPS kullanın.
+        </p>
+      ) : null}
       {error ? <p className="admin-status admin-status-err">{error}</p> : null}
 
       {checkPackage ? (
@@ -1128,8 +1190,11 @@ export function ShippingLabelsPanel() {
           <input
             type="text"
             inputMode="numeric"
+            enterKeyHint="go"
             autoComplete="off"
-            placeholder="Takip numarası"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="Takip numarası / barkod okut"
             value={manualTracking}
             onChange={(event) => {
               setManualTracking(event.target.value);
@@ -1154,6 +1219,37 @@ export function ShippingLabelsPanel() {
         </p>
         {manualNote ? <p className="station-badge is-ok">{manualNote}</p> : null}
       </section>
+
+      {mobileStation ? (
+        <div className="station-mobile-dock" role="toolbar" aria-label="Hızlı barkod">
+          <button
+            type="button"
+            className={cn("station-dock-btn", printerConnected ? "is-on" : "is-warn")}
+            onClick={() => void connectB1()}
+          >
+            <Bluetooth className="size-5" />
+            {printerConnected ? "Bağlı" : "B1 bağla"}
+          </button>
+          <button
+            type="button"
+            className="station-dock-btn is-primary"
+            disabled={!printerConnected || remaining.length === 0}
+            onClick={() => void printUnprintedThenAuto()}
+          >
+            <Printer className="size-5" />
+            Bas ({remaining.length})
+          </button>
+          <button
+            type="button"
+            className="station-dock-btn"
+            disabled={manualBusy || !printerConnected || !manualTracking.trim()}
+            onClick={() => void printTypedTracking(manualTracking)}
+          >
+            <Barcode className="size-5" />
+            Manuel
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

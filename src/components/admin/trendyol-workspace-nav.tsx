@@ -35,6 +35,7 @@ const primaryRows: readonly NavRow[] = [
   { href: "/admin/siparisler-etiket", label: "Barkod", icon: Printer, primary: true },
   { href: "/admin/trendyol/stok", label: "Stok", icon: Warehouse, primary: true },
   { href: "/admin/trendyol/yorumlar", label: "Yorumlar", icon: MessageSquareText, primary: true },
+  { href: "/admin/trendyol/raporlar", label: "Raporlar", icon: ChartNoAxesCombined, primary: true },
   { href: "/admin/trendyol/muhasebe", label: "Muhasebe", icon: Calculator, primary: true },
 ];
 

@@ -6,6 +6,10 @@
     {
       "path": "/api/cron/trendyol",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/trendyol-auto-invoice",
+      "schedule": "*/10 * * * *"
     }
   ]
 }

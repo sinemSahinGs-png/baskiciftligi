@@ -63,7 +63,12 @@ export async function printLobbyPackage(pkg: PrepCard): Promise<string> {
     return "Etiket kuyruğa alındı; Barkod sayfasından devam edin.";
   }
   const line = summarizeLabelItems(pkg.items);
-  const result = await b1Printer.printTracking(job.cargoTrackingNumber, line);
+  const result = await b1Printer.printTracking(
+    job.cargoTrackingNumber,
+    line,
+    pkg.buyerName?.trim() || "",
+    pkg.buyerAddressLine?.trim() || "",
+  );
   if (result.waitPrinter) {
     await postJob({
       action: "result",

@@ -91,6 +91,8 @@ export function MuhasebeOceanGlass({
   const [loading, setLoading] = useState(true);
   const [invoicesLoading, setInvoicesLoading] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
+  const [zipFrom, setZipFrom] = useState("");
+  const [zipTo, setZipTo] = useState("");
   const cache = useMemo(() => new Map<string, MuhasebeSnapshot>(), []);
 
   const queryKey = useMemo(() => {
@@ -217,6 +219,25 @@ export function MuhasebeOceanGlass({
     } finally {
       setBusyId(null);
     }
+  }
+
+  function artifactHref(orderNumber: string, kind: "pdf" | "xml") {
+    return `/api/admin/trendyol-faturalar/artifact?orderNumber=${encodeURIComponent(orderNumber)}&kind=${kind}`;
+  }
+
+  function onDownloadZip(includeXml: boolean) {
+    setError(null);
+    if (!zipFrom || !zipTo) {
+      setError("ZIP için başlangıç ve bitiş tarihi seçin.");
+      return;
+    }
+    const params = new URLSearchParams({
+      zip: "1",
+      from: `${zipFrom}T00:00:00.000Z`,
+      to: `${zipTo}T23:59:59.999Z`,
+      kind: includeXml ? "all" : "pdf",
+    });
+    window.location.href = `/api/admin/trendyol-faturalar/artifact?${params}`;
   }
 
   async function onOpenRobomSession() {
@@ -566,13 +587,39 @@ export function MuhasebeOceanGlass({
                     </span>
                   </div>
 
+                  <div className="muh-period-row mb-2" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
+                    <label className="stock-muted">
+                      ZIP başlangıç{" "}
+                      <input
+                        type="date"
+                        value={zipFrom}
+                        onChange={(event) => setZipFrom(event.target.value)}
+                      />
+                    </label>
+                    <label className="stock-muted">
+                      bitiş{" "}
+                      <input
+                        type="date"
+                        value={zipTo}
+                        onChange={(event) => setZipTo(event.target.value)}
+                      />
+                    </label>
+                    <button type="button" className="stock-btn" onClick={() => onDownloadZip(false)}>
+                      PDF ZIP indir
+                    </button>
+                    <button type="button" className="stock-btn" onClick={() => onDownloadZip(true)}>
+                      PDF+XML ZIP
+                    </button>
+                  </div>
+
                   {invoicesLoading ? <p className="stock-muted">Faturalar yükleniyor…</p> : null}
 
                   <div className="stock-table">
                     <div
                       className="stock-cols"
                       style={{
-                        gridTemplateColumns: "minmax(9rem,1.2fr) 7rem 7rem 6rem 8rem 10rem",
+                        gridTemplateColumns:
+                          "minmax(9rem,1.2fr) 7rem 7rem 6rem 8rem minmax(8rem,1fr) 12rem",
                       }}
                     >
                       <span>Sipariş</span>
@@ -580,6 +627,7 @@ export function MuhasebeOceanGlass({
                       <span>Sipariş tarihi</span>
                       <span>Tutar</span>
                       <span>Durum</span>
+                      <span>Fatura / hata</span>
                       <span>İşlem</span>
                     </div>
                     {invoices.length === 0 && !invoicesLoading ? (
@@ -594,7 +642,8 @@ export function MuhasebeOceanGlass({
                           key={row.id}
                           className="stock-row"
                           style={{
-                            gridTemplateColumns: "minmax(9rem,1.2fr) 7rem 7rem 6rem 8rem 10rem",
+                            gridTemplateColumns:
+                              "minmax(9rem,1.2fr) 7rem 7rem 6rem 8rem minmax(8rem,1fr) 12rem",
                           }}
                         >
                           <div>
@@ -610,6 +659,16 @@ export function MuhasebeOceanGlass({
                           <p>{formatOrderDate(row.orderDate)}</p>
                           <p>{money(row.amountTry)}</p>
                           <p>{row.statusLabel}</p>
+                          <div>
+                            <p>{row.invoiceNumber || "—"}</p>
+                            {row.lastError ? (
+                              <p className="stock-error" title={row.lastError}>
+                                {row.lastError.length > 80
+                                  ? `${row.lastError.slice(0, 80)}…`
+                                  : row.lastError}
+                              </p>
+                            ) : null}
+                          </div>
                           <div className="stock-ops" style={{ flexWrap: "wrap" }}>
                             {row.status === "kesilmemis" || row.status === "durum_dogrulanamadi" ? (
                               <button
@@ -628,8 +687,18 @@ export function MuhasebeOceanGlass({
                                 disabled={busyId === row.id}
                                 onClick={() => void onRetryUpload(row)}
                               >
-                                Yüklemeyi yeniden dene
+                                Yüklemeyi tekrar dene
                               </button>
+                            ) : null}
+                            {row.canDownloadPdf ? (
+                              <a className="stock-btn" href={artifactHref(row.orderNumber, "pdf")}>
+                                PDF indir
+                              </a>
+                            ) : null}
+                            {row.canDownloadXml ? (
+                              <a className="stock-btn" href={artifactHref(row.orderNumber, "xml")}>
+                                XML
+                              </a>
                             ) : null}
                             {row.canOpenRobom ? (
                               <a

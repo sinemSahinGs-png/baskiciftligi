@@ -21,12 +21,14 @@ import {
   previewRobomDraft,
   scanRobomDrafts,
 } from "@/lib/invoices/robom-bridge-client";
+import { readInvoiceArtifact } from "@/lib/invoices/artifact-store";
 import {
   getInvoiceRecord,
   loadInvoiceRecords,
   upsertInvoiceRecord,
 } from "@/lib/invoices/store";
 import { sendTrendyolInvoiceLink } from "@/providers/trendyol/invoice-links";
+import { uploadTrendyolInvoiceFile } from "@/providers/trendyol/invoice-upload-file";
 
 /** First live Faturalar test order — always try a read-only Robom lookup. */
 const ROBOM_SEED_ORDER = "11892982217";
@@ -86,8 +88,12 @@ function robomDraftQueueRow(input: {
     statusLabel: invoiceStatusLabel("kesilmemis"),
     trendyolInvoiceStatus: null,
     providerInvoiceId: null,
+    invoiceNumber: null,
     invoiceLink: null,
+    lastError: null,
     canRetryUpload: false,
+    canDownloadPdf: false,
+    canDownloadXml: false,
     canOpenRobom: input.provider.robom.capabilities.open_dashboard.supported,
     canIssueLive: input.provider.canIssueLive || input.provider.canPreviewViaUiBridge,
     canPreviewViaUiBridge: input.provider.canPreviewViaUiBridge,
@@ -452,6 +458,97 @@ export async function retryFaturalarUpload(input: {
       error: "Yerel fatura kaydı yok. Önce Robom’da kesin veya link kaydedin.",
       record: null,
     };
+  }
+
+  // Prefer official PDF file upload when we have a stored/issued e-belge artifact.
+  if (
+    existing.providerInvoiceId &&
+    (existing.provider === "ebelge" || existing.provider === "sandbox") &&
+    (existing.status === "yukleme_basarisiz" ||
+      existing.status === "yukleme_bekliyor" ||
+      existing.status === "fatura_kesildi")
+  ) {
+    if (process.env.INVOICE_AUTO_LIVE !== "1" && existing.provider !== "sandbox") {
+      return {
+        ok: false,
+        error: "Canlı Trendyol PDF yükleme kapalı (INVOICE_AUTO_LIVE≠1).",
+        record: existing,
+      };
+    }
+
+    const pdf =
+      (await readInvoiceArtifact({
+        orderNumber: existing.orderNumber,
+        providerInvoiceId: existing.providerInvoiceId,
+        kind: "pdf",
+      })) || null;
+
+    if (!pdf?.byteLength) {
+      return {
+        ok: false,
+        error: "Yerel resmi PDF yok — yeniden kesmeden önce artifact’ı kontrol edin.",
+        record: existing,
+      };
+    }
+
+    if (existing.provider === "sandbox" && process.env.INVOICE_AUTO_LIVE !== "1") {
+      const record = await upsertInvoiceRecord(
+        {
+          ...existing,
+          status: "fatura_kesildi",
+          lastError: "Sandbox: Trendyol yükleme atlandı (INVOICE_AUTO_LIVE≠1).",
+        },
+        {
+          action: "upload_retry_sandbox_skip",
+          detail: "PDF var; canlı TY yükleme kapalı.",
+          actor: "admin",
+        },
+      );
+      return {
+        ok: false,
+        error: record.lastError,
+        record,
+      };
+    }
+
+    const uploaded = await uploadTrendyolInvoiceFile({
+      shipmentPackageId: input.packageId,
+      pdfBytes: pdf,
+      fileName: `${existing.invoiceNumber || existing.providerInvoiceId}.pdf`,
+    });
+
+    if (!uploaded.ok) {
+      const record = await upsertInvoiceRecord(
+        {
+          ...existing,
+          status: "yukleme_basarisiz",
+          lastError: uploaded.error,
+        },
+        {
+          action: uploaded.unverifiedAlreadyPresent
+            ? "upload_retry_conflict"
+            : "upload_retry_fail",
+          detail: uploaded.error ?? "fail",
+          actor: "admin",
+        },
+      );
+      return { ok: false, error: uploaded.error, record };
+    }
+
+    const record = await upsertInvoiceRecord(
+      {
+        ...existing,
+        status: "trendyol_yuklendi",
+        trendyolInvoiceStatus: "Invoiced",
+        uploadedAt: new Date().toISOString(),
+        pdfArtifactKey:
+          existing.pdfArtifactKey ??
+          `${existing.orderNumber}/${existing.providerInvoiceId}.pdf`,
+        lastError: null,
+      },
+      { action: "upload_retry_ok", detail: "uploadInvoiceFile 2xx", actor: "admin" },
+    );
+    return { ok: true, error: null, record };
   }
 
   const result = await retryInvoiceUpload({

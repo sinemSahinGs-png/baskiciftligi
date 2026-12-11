@@ -3,34 +3,59 @@ export const B1_LABEL_PX = { width: 384, height: 240 } as const;
 export const B1_LABEL_MM = { width: 50, height: 30 } as const;
 
 const QUIET_X = 16;
-const QUIET_Y = 8;
-const HRI_GAP = 6;
-const LINE_GAP = 4;
+const QUIET_Y = 4;
+const HRI_GAP = 4;
+const LINE_GAP = 3;
 const GLYPH_SCALE = 3;
-const PRODUCT_SCALE = 2;
+const META_SCALE = 2;
 const GLYPH_W = 5;
 const GLYPH_H = 7;
 const GLYPH_GAP = 2;
+/** Keep bars tall enough to scan after reserving buyer/content rows. */
+const MIN_BARCODE_H = 118;
+
+export type CargoLabelText = {
+  productLine?: string;
+  buyerName?: string;
+  /** Compact place under the name, e.g. "Kadıköy / İstanbul". */
+  buyerAddress?: string;
+};
+
+function normalizeLabelText(input: string | CargoLabelText = ""): Required<CargoLabelText> {
+  if (typeof input === "string") {
+    return { productLine: input.trim(), buyerName: "", buyerAddress: "" };
+  }
+  return {
+    productLine: (input.productLine ?? "").trim(),
+    buyerName: (input.buyerName ?? "").trim().replace(/\s+/g, " "),
+    buyerAddress: (input.buyerAddress ?? "").trim().replace(/\s+/g, " "),
+  };
+}
 
 export function createCargoLabelCanvas(
   trackingNumber: string,
-  productLine = "",
+  text: string | CargoLabelText = "",
 ): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = B1_LABEL_PX.width;
   canvas.height = B1_LABEL_PX.height;
-  drawCargoLabel(canvas, trackingNumber, productLine);
+  drawCargoLabel(canvas, trackingNumber, text);
   return canvas;
 }
 
+/**
+ * Layout (top → bottom): buyer name · address · Code128 · tracking digits · contents.
+ * Meta text never overlaps the barcode bars.
+ */
 export function drawCargoLabel(
   canvas: HTMLCanvasElement,
   trackingNumber: string,
-  productLine = "",
+  text: string | CargoLabelText = "",
 ) {
   const ctx = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
   if (!ctx) throw new Error("Etiket tuvali açılamadı.");
 
+  const { productLine, buyerName, buyerAddress } = normalizeLabelText(text);
   const w = canvas.width;
   const h = canvas.height;
   ctx.imageSmoothingEnabled = false;
@@ -38,18 +63,65 @@ export function drawCargoLabel(
   ctx.fillRect(0, 0, w, h);
 
   const digitH = GLYPH_H * GLYPH_SCALE;
-  const productH = productLine ? GLYPH_H * PRODUCT_SCALE : 0;
-  const barcodeHeight = Math.round(h * 0.62);
-  const blockH = barcodeHeight + HRI_GAP + digitH + (productH ? LINE_GAP + productH : 0);
-  const barcodeTop = Math.max(QUIET_Y, Math.round((h - blockH) / 2));
+  const metaH = GLYPH_H * META_SCALE;
+  const buyerH = buyerName ? metaH : 0;
+  const addressH = buyerAddress ? metaH : 0;
+  const productH = productLine ? metaH : 0;
+  const buyerTop = QUIET_Y;
+  const addressTop = buyerTop + (buyerH ? buyerH + 2 : 0);
+  // Name (+ optional address) sit above the bars; keep a small gap before Code128.
+  let barcodeTop = QUIET_Y;
+  if (buyerH) barcodeTop += buyerH + 2;
+  if (addressH) barcodeTop += addressH + LINE_GAP;
+  else if (buyerH) barcodeTop += LINE_GAP;
+  const bottomStack = HRI_GAP + digitH + (productH ? LINE_GAP + productH : 0) + QUIET_Y;
+  const barcodeHeight = Math.max(MIN_BARCODE_H, h - barcodeTop - bottomStack);
   const textTop = barcodeTop + barcodeHeight + HRI_GAP;
   const productTop = textTop + digitH + LINE_GAP;
+  const textMaxW = w - QUIET_X * 2;
 
-  drawCode128(ctx, trackingNumber, QUIET_X, barcodeTop, w - QUIET_X * 2, barcodeHeight);
+  if (buyerName) {
+    drawPixelText(
+      ctx,
+      fitLabelText(buyerName, textMaxW, META_SCALE),
+      w / 2,
+      buyerTop,
+      META_SCALE,
+      false,
+    );
+  }
+  if (buyerAddress) {
+    drawPixelText(
+      ctx,
+      fitLabelText(buyerAddress, textMaxW, META_SCALE),
+      w / 2,
+      addressTop,
+      META_SCALE,
+      false,
+    );
+  }
+  drawCode128(ctx, trackingNumber, QUIET_X, barcodeTop, textMaxW, barcodeHeight);
   drawPixelText(ctx, trackingNumber.replace(/\D/g, ""), w / 2, textTop, GLYPH_SCALE, true);
   if (productLine) {
-    drawPixelText(ctx, productLine, w / 2, productTop, PRODUCT_SCALE, false);
+    drawPixelText(
+      ctx,
+      fitLabelText(productLine, textMaxW, META_SCALE),
+      w / 2,
+      Math.min(productTop, h - QUIET_Y - productH),
+      META_SCALE,
+      false,
+    );
   }
+}
+
+/** Truncate glyph text so it stays inside the printable width. */
+export function fitLabelText(value: string, maxWidth: number, scale: number): string {
+  const unitW = GLYPH_W * scale + GLYPH_GAP;
+  const maxChars = Math.max(1, Math.floor((maxWidth + GLYPH_GAP) / unitW));
+  const chars = [...value].filter((ch) => Boolean(glyphFor(ch)));
+  if (chars.length <= maxChars) return chars.join("");
+  if (maxChars <= 1) return chars.slice(0, 1).join("");
+  return `${chars.slice(0, maxChars - 1).join("")}.`;
 }
 
 function drawCode128(
@@ -90,6 +162,7 @@ const TEXT_GLYPHS: Record<string, readonly string[]> = {
   "+": ["00000", "00100", "00100", "11111", "00100", "00100", "00000"],
   "×": ["00000", "10001", "01010", "00100", "01010", "10001", "00000"],
   "-": ["00000", "00000", "00000", "11111", "00000", "00000", "00000"],
+  "/": ["00001", "00010", "00100", "01000", "10000", "00000", "00000"],
   A: ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
   B: ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
   C: ["01110", "10001", "10000", "10000", "10000", "10001", "01110"],
@@ -106,32 +179,43 @@ const TEXT_GLYPHS: Record<string, readonly string[]> = {
   N: ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
   O: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
   P: ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
+  Q: ["01110", "10001", "10001", "10001", "10101", "10010", "01101"],
   R: ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
   S: ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
   T: ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
   U: ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
   V: ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
+  W: ["10001", "10001", "10001", "10101", "10101", "11011", "10001"],
+  X: ["10001", "10001", "01010", "00100", "01010", "10001", "10001"],
   Y: ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
   Z: ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
   a: ["00000", "01110", "00001", "01111", "10001", "10001", "01111"],
   b: ["10000", "10000", "11110", "10001", "10001", "10001", "11110"],
+  c: ["00000", "01110", "10000", "10000", "10000", "10000", "01110"],
+  d: ["00001", "00001", "01111", "10001", "10001", "10001", "01111"],
   e: ["00000", "01110", "10001", "11111", "10000", "10001", "01110"],
   f: ["00110", "01000", "11100", "01000", "01000", "01000", "01000"],
   g: ["00000", "01111", "10001", "10001", "01111", "00001", "01110"],
   h: ["10000", "10000", "11110", "10001", "10001", "10001", "10001"],
   i: ["00100", "00000", "01100", "00100", "00100", "00100", "01110"],
+  j: ["00010", "00000", "00110", "00010", "00010", "10010", "01100"],
   k: ["10000", "10000", "10010", "10100", "11000", "10100", "10010"],
   l: ["01100", "00100", "00100", "00100", "00100", "00100", "01110"],
   m: ["00000", "11010", "10101", "10101", "10101", "10101", "10101"],
   n: ["00000", "11110", "10001", "10001", "10001", "10001", "10001"],
   o: ["00000", "01110", "10001", "10001", "10001", "10001", "01110"],
+  p: ["00000", "11110", "10001", "10001", "11110", "10000", "10000"],
+  q: ["00000", "01111", "10001", "10001", "01111", "00001", "00001"],
   r: ["00000", "10110", "11001", "10000", "10000", "10000", "10000"],
   s: ["00000", "01111", "10000", "01110", "00001", "00001", "11110"],
   t: ["01000", "01000", "11100", "01000", "01000", "01000", "00110"],
   u: ["00000", "10001", "10001", "10001", "10001", "10011", "01101"],
   v: ["00000", "10001", "10001", "10001", "01010", "01010", "00100"],
+  w: ["00000", "10001", "10001", "10101", "10101", "10101", "01010"],
+  x: ["00000", "10001", "01010", "00100", "01010", "10001", "00000"],
   y: ["00000", "10001", "10001", "01111", "00001", "10001", "01110"],
   z: ["00000", "11111", "00010", "00100", "01000", "10000", "11111"],
+  "'": ["00100", "00100", "01000", "00000", "00000", "00000", "00000"],
   ü: ["00000", "10001", "00000", "10001", "10001", "10011", "01101"],
   ö: ["00000", "01010", "01110", "10001", "10001", "10001", "01110"],
   ç: ["00000", "01110", "10000", "10000", "10000", "01110", "00100"],

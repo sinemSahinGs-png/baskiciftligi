@@ -105,8 +105,8 @@ describe("cargo tracking number", () => {
   });
 });
 
-describe("Trendyol Express filter", () => {
-  it("drops non-Express carriers", () => {
+describe("shipment carrier mapping", () => {
+  it("express-only mapper still drops Yurtiçi", () => {
     const packages = mapShipmentPackagesPayload({
       content: [
         {
@@ -120,6 +120,24 @@ describe("Trendyol Express filter", () => {
       ],
     });
     expect(packages).toHaveLength(0);
+  });
+
+  it("all-carriers mapper keeps Yurtiçi for B1 print sync", () => {
+    const packages = mapAllShipmentPackagesPayload({
+      content: [
+        {
+          shipmentPackageId: 2,
+          orderNumber: "B",
+          cargoTrackingNumber: "123456789012",
+          cargoProviderName: "Yurtiçi Kargo Marketplace",
+          status: "Picking",
+          lines: [{ productName: "X", quantity: 1 }],
+        },
+      ],
+    });
+    expect(packages).toHaveLength(1);
+    expect(packages[0]?.cargoProviderName).toContain("Yurtiçi");
+    expect(packages[0]?.cargoTrackingNumber).toBe("123456789012");
   });
 
   it("maps all picking carriers and agreedDeliveryDate without inventing a date", () => {
@@ -159,12 +177,18 @@ describe("Trendyol Express filter", () => {
           cargoTrackingNumber: "7280027504111121",
           cargoProviderName: "Trendyol Express",
           status: "Picking",
-          shipmentAddress: { firstName: "Ali", lastName: "Kaya" },
+          shipmentAddress: {
+            firstName: "Ali",
+            lastName: "Kaya",
+            district: "Kadıköy",
+            city: "İstanbul",
+          },
           lines: [{ productName: "X", quantity: 1 }],
         },
       ],
     });
     expect(named[0]?.buyerName).toBe("Ali Kaya");
+    expect(named[0]?.buyerAddressLine).toBe("Kadıköy / İstanbul");
     const packages = mapShipmentPackagesPayload({
       content: [
         {
@@ -178,6 +202,7 @@ describe("Trendyol Express filter", () => {
       ],
     });
     expect(packages[0]?.buyerName).toBe("");
+    expect(packages[0]?.buyerAddressLine).toBe("");
   });
 
   it("drops placeholder merchantSku so catalog cannot match the wrong product", () => {

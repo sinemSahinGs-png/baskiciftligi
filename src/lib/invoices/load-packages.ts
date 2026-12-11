@@ -6,7 +6,13 @@ import { parseTrendyolShipmentJson } from "@/domain/shipping-labels/tracking";
 import { serverEnv } from "@/lib/env.server";
 import { isTrendyolConfigured } from "@/providers/trendyol/client";
 
-const INVOICE_STATUSES = ["Picking", "Shipped", "Delivered", "Invoiced"] as const;
+const INVOICE_STATUSES = [
+  "Created",
+  "Picking",
+  "Invoiced",
+  "Shipped",
+  "Delivered",
+] as const;
 const PAGE_SIZE = 200;
 const MAX_PAGES = 6;
 /** Look back ~45 days for open invoice work. */

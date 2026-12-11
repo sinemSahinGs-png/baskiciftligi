@@ -31,10 +31,13 @@ export type InvoiceRecord = {
   amountTry: number | null;
   status: InvoiceWorkflowStatus;
   trendyolInvoiceStatus: string | null;
-  provider: "robom" | "sandbox" | "none";
+  provider: "robom" | "sandbox" | "ebelge" | "none";
   providerInvoiceId: string | null;
   invoiceNumber: string | null;
   invoiceLink: string | null;
+  /** Relative or absolute path hint for stored official PDF (admin download). */
+  pdfArtifactKey?: string | null;
+  ettn?: string | null;
   issuedAt: string | null;
   uploadedAt: string | null;
   lastError: string | null;
@@ -55,8 +58,12 @@ export type InvoiceQueueRow = {
   statusLabel: string;
   trendyolInvoiceStatus: string | null;
   providerInvoiceId: string | null;
+  invoiceNumber: string | null;
   invoiceLink: string | null;
+  lastError: string | null;
   canRetryUpload: boolean;
+  canDownloadPdf: boolean;
+  canDownloadXml: boolean;
   canOpenRobom: boolean;
   /** Start Fatura Kes / önizleme (UI köprüsü veya API). */
   canIssueLive: boolean;

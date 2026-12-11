@@ -31,6 +31,7 @@ export type PrepPackage = {
   lastDispatchAt: string | null;
   origin: "trendyol" | "demo";
   buyerName: string;
+  buyerAddressLine?: string;
   invoiceStatus?: string | null;
   invoiceLink?: string | null;
   totalPriceTry?: number | null;

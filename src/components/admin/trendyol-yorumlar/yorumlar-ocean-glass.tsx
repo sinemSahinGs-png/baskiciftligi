@@ -36,10 +36,14 @@ type QuestionsSnapshot = {
 
 type StarsSnapshot = {
   content: TrendyolProductStarReview[];
+  summaries?: TrendyolProductStarReview[];
+  reviews?: TrendyolProductStarReview[];
   productCount: number;
   scannedProducts: number;
   ratingSummaryCount?: number;
   reviewCount?: number;
+  storeAverageRating?: number | null;
+  storeRatingCount?: number;
   fetchedAt?: string;
   note?: string;
   error?: string;
@@ -144,9 +148,10 @@ export function YorumlarOceanGlass() {
     setError(null);
     setOkNote(null);
     try {
-      const response = await fetch(`/api/admin/trendyol-yorumlar?view=stars`, {
-        cache: "no-store",
-      });
+      const response = await fetch(
+        `/api/admin/trendyol-yorumlar?view=stars&productLimit=36`,
+        { cache: "no-store" },
+      );
       const json = (await response.json()) as StarsSnapshot;
       if (!response.ok) throw new Error(json.error ?? "Yorumlar alınamadı.");
       setStars(json);
@@ -171,6 +176,20 @@ export function YorumlarOceanGlass() {
             .length,
     [questions, filter],
   );
+
+  const summaries = useMemo(() => {
+    if (!stars) return [] as TrendyolProductStarReview[];
+    if (stars.summaries?.length) return stars.summaries;
+    return (stars.content ?? []).filter((row) => row.kind === "summary");
+  }, [stars]);
+
+  const newestReviews = useMemo(() => {
+    if (!stars) return [] as TrendyolProductStarReview[];
+    if (stars.reviews?.length) return stars.reviews;
+    return (stars.content ?? [])
+      .filter((row) => row.kind === "review")
+      .sort((a, b) => b.datePublishedMs - a.datePublishedMs);
+  }, [stars]);
 
   async function sendAnswer(question: TrendyolQuestion) {
     const text = (drafts[question.id] ?? "").trim();
@@ -206,12 +225,11 @@ export function YorumlarOceanGlass() {
           <div>
             <p className="yorumlar-kicker">
               <MessageSquareText aria-hidden className="yorumlar-kicker-icon" />
-              Trendyol · müşteri sayfası + QnA
+              Trendyol · puan + yorum
             </p>
-            <h1>Yorumlar / Sorular</h1>
+            <h1>Yorumlar / Değerlendirmeler</h1>
             <p className="yorumlar-lead">
-              Ürün puanları ve metinli yorumlar müşteri ürün sayfasından çekilir.
-              Sorular resmi QnA API’den gelir.
+              Güncel ürün puanları ve en yeni müşteri yorumları. Sorular ayrı sekmede.
             </p>
           </div>
           <button
@@ -237,9 +255,9 @@ export function YorumlarOceanGlass() {
             onClick={() => setMode("stars")}
           >
             Puan / yorum
-            {stars && (stars.reviewCount ?? stars.content.length) > 0 ? (
+            {stars && (stars.reviewCount ?? newestReviews.length) > 0 ? (
               <span className="yorumlar-badge">
-                {stars.reviewCount ?? stars.content.length}
+                {stars.reviewCount ?? newestReviews.length}
               </span>
             ) : null}
           </button>
@@ -284,102 +302,162 @@ export function YorumlarOceanGlass() {
 
         {loading && !(mode === "stars" ? stars : questions) ? (
           <p className="yorumlar-muted">
-            {mode === "stars" ? "Ürün sayfalarından yorumlar okunuyor…" : "Yükleniyor…"}
+            {mode === "stars"
+              ? "Güncel puanlar ve en yeni yorumlar çekiliyor…"
+              : "Yükleniyor…"}
           </p>
         ) : null}
 
         {mode === "stars" ? (
           <>
-            {!loading && stars && stars.content.length === 0 ? (
-              <p className="yorumlar-muted">
-                Taranan {stars.scannedProducts} üründe puan/yorum bulunamadı.
-              </p>
+            {stars ? (
+              <section className="yorumlar-scoreboard" aria-label="Mağaza puan özeti">
+                <article className="yorumlar-score-kpi">
+                  <span>Mağaza ort.</span>
+                  <strong>
+                    {stars.storeAverageRating != null
+                      ? stars.storeAverageRating.toFixed(2)
+                      : "—"}
+                  </strong>
+                  <em>/ 5</em>
+                </article>
+                <article className="yorumlar-score-kpi">
+                  <span>Değerlendirme</span>
+                  <strong>{stars.storeRatingCount ?? 0}</strong>
+                  <em>toplam</em>
+                </article>
+                <article className="yorumlar-score-kpi">
+                  <span>Metinli yorum</span>
+                  <strong>{stars.reviewCount ?? newestReviews.length}</strong>
+                  <em>en yeniler altta</em>
+                </article>
+                <article className="yorumlar-score-kpi">
+                  <span>Puanlı ürün</span>
+                  <strong>{stars.ratingSummaryCount ?? summaries.length}</strong>
+                  <em>tarandı {stars.scannedProducts}</em>
+                </article>
+              </section>
             ) : null}
-            <ul className="yorumlar-list">
-              {(stars?.content ?? []).map((row) => {
-                const isSummary = row.kind === "summary";
-                const silent =
-                  (row.aggregateRatingCount ?? 0) - (row.aggregateCommentCount ?? 0);
-                return (
-                  <li
-                    key={row.id}
-                    className={cn("yorumlar-card", isSummary && "is-rating-summary")}
-                  >
-                    <div className="yorumlar-card-media">
-                      {row.imageUrl ? (
-                        <Image
-                          src={row.imageUrl}
-                          alt=""
-                          width={72}
-                          height={72}
-                          unoptimized
-                        />
-                      ) : (
-                        <span className="yorumlar-media-fallback" aria-hidden />
-                      )}
-                    </div>
-                    <div className="yorumlar-card-body">
-                      <div className="yorumlar-card-meta">
-                        {isSummary ? (
-                          <span className="yorumlar-status is-rating">Ürün puanı</span>
+
+            <section aria-label="Güncel ürün puanları">
+              <div className="yorumlar-section-head">
+                <h2>Güncel puanlar</h2>
+                <span>{summaries.length} ürün</span>
+              </div>
+              {!loading && summaries.length === 0 ? (
+                <p className="yorumlar-muted">
+                  Taranan ürünlerde henüz puan yok veya sayfa okunamadı.
+                </p>
+              ) : (
+                <div className="yorumlar-score-grid">
+                  {summaries.map((row) => (
+                    <article key={row.id} className="yorumlar-score-card">
+                      <div className="yorumlar-card-media">
+                        {row.imageUrl ? (
+                          <Image
+                            src={row.imageUrl}
+                            alt=""
+                            width={64}
+                            height={64}
+                            unoptimized
+                          />
                         ) : (
-                          <StarsRow rating={row.rating} />
-                        )}
-                        {isSummary ? (
-                          <span className="yorumlar-muted">
-                            {(row.aggregateRating ?? row.rating).toFixed(1)} / 5
-                          </span>
-                        ) : (
-                          <time dateTime={row.datePublished}>
-                            {formatDay(row.datePublished)}
-                          </time>
+                          <span className="yorumlar-media-fallback" aria-hidden />
                         )}
                       </div>
-                      <p className="yorumlar-product">{row.productName}</p>
-                      {isSummary ? (
-                        <p className="yorumlar-text">
+                      <div>
+                        <p className="yorumlar-product">{row.productName}</p>
+                        <div className="yorumlar-score-line">
                           <StarsRow
                             rating={Math.round(row.aggregateRating ?? row.rating)}
-                          />{" "}
+                          />
                           <strong>
                             {(row.aggregateRating ?? row.rating).toFixed(1)}
                           </strong>
-                          {" · "}
-                          {row.aggregateRatingCount ?? 0} değerlendirme
-                          {" · "}
+                        </div>
+                        <p className="yorumlar-muted">
+                          {row.aggregateRatingCount ?? 0} değerlendirme ·{" "}
                           {row.aggregateCommentCount ?? 0} yorum
-                          {silent > 0 ? ` · ${silent} yorumsuz puan` : ""}
                         </p>
-                      ) : (
-                        <>
-                          <p className="yorumlar-author">{row.authorName}</p>
-                          <p className="yorumlar-text">
-                            {row.body.trim()
-                              ? row.body
-                              : "Sadece puan (yorum yazılmamış)."}
-                          </p>
-                        </>
-                      )}
-                      {row.productUrl ? (
-                        <a
-                          className="yorumlar-link"
-                          href={row.productUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Ürünü aç
-                        </a>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                        {row.productUrl ? (
+                          <a
+                            className="yorumlar-link"
+                            href={row.productUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Ürünü aç
+                          </a>
+                        ) : null}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section aria-label="En yeni yorumlar">
+              <div className="yorumlar-section-head">
+                <h2>En yeni yorumlar</h2>
+                <span>{newestReviews.length} kayıt</span>
+              </div>
+              {!loading && newestReviews.length === 0 ? (
+                <p className="yorumlar-muted">
+                  Metinli yorum bulunamadı. Puanlar yukarıda listelenir.
+                </p>
+              ) : (
+                <ul className="yorumlar-list">
+                  {newestReviews.map((row) => (
+                    <li key={row.id} className="yorumlar-card is-newest">
+                      <div className="yorumlar-card-media">
+                        {row.imageUrl ? (
+                          <Image
+                            src={row.imageUrl}
+                            alt=""
+                            width={72}
+                            height={72}
+                            unoptimized
+                          />
+                        ) : (
+                          <span className="yorumlar-media-fallback" aria-hidden />
+                        )}
+                      </div>
+                      <div className="yorumlar-card-body">
+                        <div className="yorumlar-card-meta">
+                          <StarsRow rating={row.rating} />
+                          <time dateTime={row.datePublished}>
+                            {formatDay(row.datePublished)}
+                          </time>
+                        </div>
+                        <p className="yorumlar-product">{row.productName}</p>
+                        <p className="yorumlar-author">{row.authorName}</p>
+                        <p className="yorumlar-text">
+                          {row.body.trim()
+                            ? row.body
+                            : "Sadece puan (yorum yazılmamış)."}
+                        </p>
+                        {row.productUrl ? (
+                          <a
+                            className="yorumlar-link"
+                            href={row.productUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Ürünü aç
+                          </a>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
             {stars ? (
               <p className="yorumlar-foot">
-                {stars.ratingSummaryCount ?? 0} ürün puanı · {stars.reviewCount ?? 0}{" "}
-                yorum · {stars.productCount} ürün · tarandı {stars.scannedProducts} ·
-                çekildi{" "}
+                {stars.ratingSummaryCount ?? summaries.length} ürün puanı ·{" "}
+                {stars.reviewCount ?? newestReviews.length} yorum · tarandı{" "}
+                {stars.scannedProducts} · çekildi{" "}
                 {stars.fetchedAt ? formatWhen(Date.parse(stars.fetchedAt)) : "—"}
               </p>
             ) : null}

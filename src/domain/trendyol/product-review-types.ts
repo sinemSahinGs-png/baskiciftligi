@@ -21,10 +21,17 @@ export type TrendyolProductStarReview = {
 
 export type TrendyolProductReviewsSnapshot = {
   content: TrendyolProductStarReview[];
+  /** Ürün bazlı güncel puan özetleri (yüksek değerlendirme üstte). */
+  summaries: TrendyolProductStarReview[];
+  /** Metinli / yıldızlı yorumlar — en yeniden eskiye. */
+  reviews: TrendyolProductStarReview[];
   productCount: number;
   scannedProducts: number;
   ratingSummaryCount: number;
   reviewCount: number;
+  /** Mağaza genel ortalama (özetlerden). */
+  storeAverageRating: number | null;
+  storeRatingCount: number;
   fetchedAt: string;
   note?: string;
 };

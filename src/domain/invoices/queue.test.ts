@@ -94,5 +94,37 @@ describe("invoice queue", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.canRetryUpload).toBe(true);
     expect(rows[0]?.status).toBe("yukleme_bekliyor");
+    expect(rows[0]?.invoiceNumber).toBe("SBX1");
+  });
+
+  it("allows retry/download from stored e-belge artifact without invoiceLink", () => {
+    const record: InvoiceRecord = {
+      idempotencyKey: invoiceIdempotencyKey("ORD-1"),
+      orderNumber: "ORD-1",
+      packageIds: ["100"],
+      buyerName: "Ayşe",
+      orderDate: basePkg.orderDate,
+      amountTry: 250,
+      status: "yukleme_basarisiz",
+      trendyolInvoiceStatus: "NotInvoiced",
+      provider: "ebelge",
+      providerInvoiceId: "inv-9",
+      invoiceNumber: "EAR20260001",
+      invoiceLink: null,
+      pdfArtifactKey: "ORD-1/inv-9.pdf",
+      issuedAt: "2026-11-21T00:00:00.000Z",
+      uploadedAt: null,
+      lastError: "Trendyol PDF yükleme 500",
+      audit: [],
+      updatedAt: "2026-11-21T00:00:00.000Z",
+    };
+    const { rows } = buildInvoiceQueue({
+      filter: "yukleme_bekliyor",
+      packages: [{ ...basePkg, invoiceStatus: "NotInvoiced" }],
+      records: [record],
+    });
+    expect(rows[0]?.canRetryUpload).toBe(true);
+    expect(rows[0]?.canDownloadPdf).toBe(true);
+    expect(rows[0]?.lastError).toMatch(/500/);
   });
 });

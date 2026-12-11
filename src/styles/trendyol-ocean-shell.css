@@ -190,6 +190,12 @@
   max-height: none;
 }
 
+@media (max-width: 720px) {
+  .ocean-glass.is-barkod .ty-ocean-work {
+    padding-bottom: 5.75rem;
+  }
+}
+
 .ocean-glass.is-barkod .station-manual-card {
   position: relative;
   z-index: 2;

@@ -14,6 +14,9 @@ const KNOWN_SHORT: Array<[RegExp, string]> = [
   [/\bvazo\b/i, "Vazo"],
   [/\bköpek\b|\bkopek\b/i, "Köpek"],
   [/\bçam\b|\ba[gğ]a[cç]/i, "Çam Ağacı"],
+  // 36'lı yılbaşı anahtarlık kiti — tek satırda ×1 görünmesin diye kısa ad.
+  [/36\s*'?lı|36li|36’lı/i, "Yılbaşı 36'lı"],
+  [/\bbc-yb-3lu-002\b/i, "Yılbaşı 36'lı"],
 ];
 
 const MAX_LABEL_CHARS = 22;

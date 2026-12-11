@@ -6,11 +6,15 @@ export const DEMO_TRACKING_16 = "7280027504111111";
 export const DEMO_PACKAGE_IDS = ["3330111111", "3330111112", "3330111113"] as const;
 
 function expressPackage(
-  partial: Omit<ExpressPackage, "cargoProviderName" | "origin" | "orderDate" | "lastDispatchAt" | "buyerName"> & {
+  partial: Omit<
+    ExpressPackage,
+    "cargoProviderName" | "origin" | "orderDate" | "lastDispatchAt" | "buyerName" | "buyerAddressLine"
+  > & {
     cargoProviderName?: string;
     orderDate?: string;
     lastDispatchAt?: string | null;
     buyerName?: string;
+    buyerAddressLine?: string;
   },
 ): ExpressPackage {
   return {
@@ -18,6 +22,7 @@ function expressPackage(
     origin: "demo",
     orderDate: "2026-11-29T18:00:00.000Z",
     buyerName: partial.buyerName ?? "",
+    buyerAddressLine: partial.buyerAddressLine ?? "",
     ...partial,
     lastDispatchAt: partial.lastDispatchAt ?? null,
   };
@@ -51,6 +56,7 @@ export function demoPackagesForTick(tick: number): ExpressPackage[] {
     trendyolStatus: "Picking",
     orderDate: "2026-11-29T17:00:00.000Z",
     buyerName: "Ayşe Yılmaz",
+    buyerAddressLine: "Kadıköy / İstanbul",
   });
   const waiting = expressPackage({
     packageId: "3330111112",

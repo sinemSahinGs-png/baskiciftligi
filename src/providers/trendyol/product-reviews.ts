@@ -60,16 +60,22 @@ function firstImage(raw: TrendyolRawProduct): string | undefined {
 function productPageUrl(raw: TrendyolRawProduct, contentId: string): string {
   const fromApi = (raw.productUrl || raw.variants?.[0]?.productUrl || "").trim();
   if (fromApi.startsWith("http")) {
-    const u = new URL(fromApi);
-    if (!u.searchParams.has("merchantId") && merchantId()) {
-      u.searchParams.set("merchantId", merchantId());
+    try {
+      const u = new URL(fromApi);
+      if (!u.searchParams.has("merchantId") && merchantId()) {
+        u.searchParams.set("merchantId", merchantId());
+      }
+      return u.toString();
+    } catch {
+      // fall through
     }
-    return u.toString();
   }
+  // contentId ile kısa URL — Trendyol yönlendirir; yanlış slug yüzünden boş puan gelmesin.
   const slug = slugifyTurkish(raw.title || "urun") || "urun";
-  const brand = slugifyTurkish(
-    typeof raw.brand === "string" ? raw.brand : raw.brand?.name || "marka",
-  ) || "marka";
+  const brand =
+    slugifyTurkish(
+      typeof raw.brand === "string" ? raw.brand : raw.brand?.name || "marka",
+    ) || "marka";
   const base = `https://www.trendyol.com/${brand}/${slug}-p-${contentId}`;
   return merchantId() ? `${base}?merchantId=${merchantId()}` : base;
 }
@@ -192,7 +198,7 @@ function extractReviewsFromHtml(options: {
       body: "",
       rating: rounded,
       datePublished: "—",
-      datePublishedMs: Date.now() + (aggregateRatingCount as number),
+      datePublishedMs: 0,
       aggregateRating,
       aggregateRatingCount,
       aggregateCommentCount,
@@ -336,6 +342,18 @@ function uniqueProductsByContentId(products: TrendyolRawProduct[]) {
   return [...map.entries()].map(([contentId, product]) => ({ contentId, product }));
 }
 
+function productPriority(raw: TrendyolRawProduct): number {
+  let score = 0;
+  if (raw.onSale !== false) score += 20;
+  const qty = Number(raw.quantity ?? raw.stock?.quantity ?? 0);
+  if (qty > 0) score += 10;
+  if ((raw.productUrl || raw.variants?.[0]?.productUrl || "").startsWith("http")) score += 5;
+  // Daha yeni contentId’ler genelde daha büyük sayı
+  const cid = Number(raw.contentId);
+  if (Number.isFinite(cid)) score += Math.min(15, Math.floor(cid / 1e9));
+  return score;
+}
+
 export async function fetchMerchantStarReviews(options?: {
   productLimit?: number;
 }): Promise<TrendyolProductReviewsSnapshot> {
@@ -343,12 +361,12 @@ export async function fetchMerchantStarReviews(options?: {
     throw new Error("Trendyol API bilgileri tanımlı değil.");
   }
 
-  const productLimit = Math.min(40, Math.max(8, options?.productLimit ?? 28));
+  const productLimit = Math.min(48, Math.max(12, options?.productLimit ?? 36));
   const collected: TrendyolRawProduct[] = [];
   let page = 0;
   let totalPages = 1;
 
-  while (collected.length < productLimit * 2 && page < totalPages && page < 6) {
+  while (collected.length < productLimit * 3 && page < totalPages && page < 8) {
     const batch = await fetchTrendyolApprovedProducts({ page, size: 50 });
     collected.push(...batch.products);
     totalPages = Math.max(1, batch.totalPages || 1);
@@ -356,8 +374,11 @@ export async function fetchMerchantStarReviews(options?: {
     if (batch.products.length === 0) break;
   }
 
-  const unique = uniqueProductsByContentId(collected).slice(0, productLimit);
-  const perProduct = await mapPool(unique, 4, async ({ contentId, product }) => {
+  const unique = uniqueProductsByContentId(collected)
+    .sort((a, b) => productPriority(b.product) - productPriority(a.product))
+    .slice(0, productLimit);
+
+  const perProduct = await mapPool(unique, 5, async ({ contentId, product }) => {
     const url = productPageUrl(product, contentId);
     const html = await fetchProductHtml(url);
     if (!html) return [] as TrendyolProductStarReview[];
@@ -376,21 +397,51 @@ export async function fetchMerchantStarReviews(options?: {
     .sort(
       (a, b) =>
         (b.aggregateRatingCount ?? 0) - (a.aggregateRatingCount ?? 0) ||
-        (b.aggregateRating ?? 0) - (a.aggregateRating ?? 0),
+        (b.aggregateRating ?? 0) - (a.aggregateRating ?? 0) ||
+        a.productName.localeCompare(b.productName, "tr"),
     );
   const reviews = flat
     .filter((row) => row.kind === "review")
-    .sort((a, b) => b.datePublishedMs - a.datePublishedMs || b.rating - a.rating);
-  const content = [...summaries, ...reviews];
+    .sort(
+      (a, b) =>
+        b.datePublishedMs - a.datePublishedMs ||
+        b.rating - a.rating ||
+        a.productName.localeCompare(b.productName, "tr"),
+    );
+
+  // Liste: önce en yeni yorumlar, puan özetleri ayrı alanda (UI).
+  const content = [...reviews, ...summaries];
+
+  const weighted = summaries.reduce(
+    (acc, row) => {
+      const count = row.aggregateRatingCount ?? 0;
+      const rating = row.aggregateRating ?? 0;
+      if (count > 0 && rating > 0) {
+        acc.sum += rating * count;
+        acc.count += count;
+      }
+      return acc;
+    },
+    { sum: 0, count: 0 },
+  );
 
   return {
     content,
-    productCount: new Set(content.map((row) => row.contentId)).size,
+    summaries,
+    reviews,
+    productCount: new Set(
+      [...summaries, ...reviews].map((row) => row.contentId),
+    ).size,
     scannedProducts: unique.length,
     ratingSummaryCount: summaries.length,
     reviewCount: reviews.length,
+    storeAverageRating:
+      weighted.count > 0
+        ? Math.round((weighted.sum / weighted.count) * 100) / 100
+        : null,
+    storeRatingCount: weighted.count,
     fetchedAt: new Date().toISOString(),
     note:
-      "Ürün puanları + metinli yorumlar müşteri sayfasından gelir. Yorumsuz yıldızlar Trendyol’da tek tek listelenmez; ürün puan özetinde değerlendirme sayısına dahildir.",
+      "Güncel puanlar ve en yeni yorumlar ürün sayfasından çekilir. En üstte en yeni değerlendirmeler listelenir.",
   };
 }

@@ -85,6 +85,8 @@ async function fetchStatusPackages(status: string, startDate: number, endDate: n
         orderDate: pkg.orderDate,
         trendyolStatus: pkg.trendyolStatus,
         items: pkg.items,
+        lastDispatchAt: pkg.lastDispatchAt ?? null,
+        totalPriceTry: pkg.totalPriceTry ?? null,
       });
     }
     const root =

@@ -14,6 +14,7 @@ const CONFIRMED_SEED_IDS = [
   "geyik-ikili-kahve-fildisi",
   "cam-agaci-4lu-haki-beyaz",
   "kurabiye-adam-4renk",
+  "yilbasi-anahtarlik-36li-kahve",
   "siyah-vazo",
   "ejderha-gradient-mor-siyah",
   "ejderha-gradient-mavi-pembe",

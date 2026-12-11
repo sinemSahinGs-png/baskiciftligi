@@ -1,5 +1,6 @@
 import { nextCourierAtMs } from "@/domain/shipping-labels/istanbul-clock";
 import { variantIdentity } from "@/domain/shipping-labels/daily-variant-tally";
+import { expandPrepLinesForPacking } from "@/domain/shipping-labels/kit-contents";
 import { packagesByDispatchAsc } from "@/domain/shipping-labels/packing-count-allocation";
 import type { PrepCard } from "@/domain/shipping-labels/prep";
 
@@ -19,7 +20,7 @@ export function nextHandoffBadges(
     if (pkg.cargoReady) continue;
     const due = pkg.lastDispatchAt ? Date.parse(pkg.lastDispatchAt) : NaN;
     const forHandoff = Number.isFinite(due) && due <= cutoff;
-    for (const line of pkg.items) {
+    for (const line of expandPrepLinesForPacking(pkg.items)) {
       const key = variantIdentity(line);
       const need = Math.max(1, line.quantity || 1);
       const have = remaining[key] ?? 0;

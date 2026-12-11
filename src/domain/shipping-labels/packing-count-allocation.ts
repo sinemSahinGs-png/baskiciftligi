@@ -1,4 +1,5 @@
 import { variantIdentity } from "@/domain/shipping-labels/daily-variant-tally";
+import { expandPrepLinesForPacking } from "@/domain/shipping-labels/kit-contents";
 import type { PrepCard } from "@/domain/shipping-labels/prep";
 
 export type PackageCountReadiness = {
@@ -21,6 +22,7 @@ export function packagesByDispatchAsc(packages: PrepCard[]): PrepCard[] {
 
 /**
  * Allocate today's packing counts onto open packages (earliest due first).
+ * Kits expand to piece demand so counting Geyik/Noel/Kurabiye fills the 36'lı package.
  * cargoReady packages are treated as fully ready without consuming counts.
  */
 export function allocateDailyCountsToPackages(
@@ -31,7 +33,8 @@ export function allocateDailyCountsToPackages(
   const result = new Map<string, PackageCountReadiness>();
 
   for (const pkg of packagesByDispatchAsc(packages)) {
-    const neededUnits = pkg.items.reduce(
+    const packingLines = expandPrepLinesForPacking(pkg.items);
+    const neededUnits = packingLines.reduce(
       (sum, line) => sum + Math.max(1, line.quantity || 1),
       0,
     );
@@ -47,7 +50,7 @@ export function allocateDailyCountsToPackages(
     }
 
     let coveredUnits = 0;
-    for (const line of pkg.items) {
+    for (const line of packingLines) {
       const key = variantIdentity(line);
       const need = Math.max(1, line.quantity || 1);
       const have = remaining[key] ?? 0;

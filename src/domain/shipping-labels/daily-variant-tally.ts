@@ -1,4 +1,5 @@
 import type { PrepCard, PrepLine } from "@/domain/shipping-labels/prep";
+import { expandPrepLinesForPacking } from "@/domain/shipping-labels/kit-contents";
 import { deriveShortProductName, matchedColor } from "@/domain/shipping-labels/label-summary";
 
 export type VariantTallyRow = {
@@ -64,7 +65,8 @@ export function aggregatePickingVariants(packages: PrepCard[]): VariantTallyRow[
   for (const pkg of packages) {
     // Kargo hazır paketler paketleme ihtiyacına sayılmaz.
     if (pkg.cargoReady) continue;
-    for (const line of pkg.items) {
+    // Kits (e.g. Yılbaşı 36'lı) expand to piece demand for packing.
+    for (const line of expandPrepLinesForPacking(pkg.items)) {
       const key = variantIdentity(line);
       const qty = Math.max(1, line.quantity || 1);
       const current = rows.get(key);

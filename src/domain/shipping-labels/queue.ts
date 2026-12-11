@@ -10,6 +10,7 @@ import {
   remainingPrintReady,
   sortByOrderDateDesc,
 } from "@/domain/shipping-labels/print-selection";
+import { summarizeLabelItems } from "@/domain/shipping-labels/label-summary";
 import { isValidCargoTrackingNumber } from "@/domain/shipping-labels/tracking";
 import {
   NEW_STAGE_STATUS,
@@ -20,6 +21,16 @@ import {
   type PrintStatus,
   type TrackedPackage,
 } from "@/domain/shipping-labels/types";
+
+function labelMetaForPackage(
+  pkg: Pick<ExpressPackage, "buyerName" | "buyerAddressLine" | "labelSummary" | "items">,
+): Pick<PrintJob, "buyerName" | "buyerAddressLine" | "productLine"> {
+  return {
+    buyerName: pkg.buyerName?.trim() || "",
+    buyerAddressLine: pkg.buyerAddressLine?.trim() || "",
+    productLine: pkg.labelSummary || summarizeLabelItems(pkg.items) || "",
+  };
+}
 
 export type MergeShipmentOptions = {
   dataMode?: "live" | "demo";
@@ -234,6 +245,7 @@ export function mergeShipmentSnapshot(
         mode: "auto",
         claimedBy: null,
         claimedUntil: null,
+        ...labelMetaForPackage(raw),
       });
       jobKeys.add(key);
       printStatus = "queued";
@@ -342,6 +354,7 @@ export function enqueueManualPrint(
     mode: "manual",
     claimedBy: null,
     claimedUntil: null,
+    ...labelMetaForPackage(pkg),
   };
   return {
     ...state,

@@ -1,16 +1,10 @@
 import "server-only";
 
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
-
 import {
   applyHold,
   applyPrintResult,
   claimNextJob,
-  emptyShippingLabelState,
   setCargoReadyFlag,
-  expireStalePrints,
-  hydratePrintVerification,
   enqueueManualPrint,
   enqueueNextSequential,
   enqueuePrintReadyBatch,
@@ -21,80 +15,16 @@ import {
   setAutoPrintEnabled,
   type MergeShipmentOptions,
 } from "@/domain/shipping-labels/queue";
-import type {
-  ExpressPackage,
-  PrintJob,
-  ShippingLabelState,
-} from "@/domain/shipping-labels/types";
-
-const storeFile = () =>
-  path.join(process.cwd(), ".octo-data", "shipping-labels.json");
+import type { ExpressPackage, PrintJob, ShippingLabelState } from "@/domain/shipping-labels/types";
+import {
+  loadShippingLabelStateRaw,
+  mutateShippingLabelState,
+} from "@/lib/shipping-labels/persist";
 
 const CLAIM_LEASE_MS = 12_000;
 
-let chain: Promise<unknown> = Promise.resolve();
-
-function withLock<T>(fn: () => Promise<T>): Promise<T> {
-  const next = chain.then(fn, fn);
-  chain = next.then(
-    () => undefined,
-    () => undefined,
-  );
-  return next;
-}
-
-async function readState(): Promise<ShippingLabelState> {
-  try {
-    const raw = await readFile(/* turbopackIgnore: true */ storeFile(), "utf8");
-    const parsed = JSON.parse(raw) as ShippingLabelState;
-    const empty = emptyShippingLabelState();
-    const hydrated: ShippingLabelState = {
-      ...empty,
-      ...parsed,
-      settings: {
-        autoPrintEnabled: Boolean(parsed.settings?.autoPrintEnabled),
-        autoPrintEnabledAt: parsed.settings?.autoPrintEnabledAt ?? null,
-      },
-      packages: Array.isArray(parsed.packages) ? parsed.packages : [],
-      autoPrintedKeys: Array.isArray(parsed.autoPrintedKeys)
-        ? parsed.autoPrintedKeys
-        : [],
-      jobs: Array.isArray(parsed.jobs) ? parsed.jobs : [],
-      autoBaselineIds: Array.isArray(parsed.autoBaselineIds)
-        ? parsed.autoBaselineIds
-        : [],
-      autoBaselineOrderNumbers: Array.isArray(parsed.autoBaselineOrderNumbers)
-        ? parsed.autoBaselineOrderNumbers
-        : [],
-      watchedNewOrderNumbers: Array.isArray(parsed.watchedNewOrderNumbers)
-        ? parsed.watchedNewOrderNumbers
-        : [],
-      sequentialNextId: parsed.sequentialNextId ?? null,
-      sequentialDone: Boolean(parsed.sequentialDone),
-      queuePaused: Boolean(parsed.queuePaused),
-      cargoReadyByPackageId:
-        parsed.cargoReadyByPackageId && typeof parsed.cargoReadyByPackageId === "object"
-          ? parsed.cargoReadyByPackageId
-          : {},
-    };
-    return hydratePrintVerification(expireStalePrints(hydrated, Date.now()));
-  } catch {
-    return emptyShippingLabelState();
-  }
-}
-
-async function writeState(state: ShippingLabelState) {
-  const file = storeFile();
-  await mkdir(/* turbopackIgnore: true */ path.dirname(file), { recursive: true });
-  await writeFile(
-    /* turbopackIgnore: true */ file,
-    JSON.stringify(state, null, 2),
-    "utf8",
-  );
-}
-
 export async function loadShippingLabelState(): Promise<ShippingLabelState> {
-  return withLock(async () => readState());
+  return loadShippingLabelStateRaw();
 }
 
 export async function syncShippingLabelPackages(
@@ -102,21 +32,16 @@ export async function syncShippingLabelPackages(
   nowIso = new Date().toISOString(),
   options?: MergeShipmentOptions,
 ): Promise<ShippingLabelState> {
-  return withLock(async () => {
-    const previous = await readState();
+  return mutateShippingLabelState((previous) => {
     const next = mergeShipmentSnapshot(previous, incoming, nowIso, options);
-    await writeState(next);
-    return next;
+    return { state: next, value: next };
   });
 }
 
 export async function persistShippingLabelState(
   state: ShippingLabelState,
 ): Promise<ShippingLabelState> {
-  return withLock(async () => {
-    await writeState(state);
-    return state;
-  });
+  return mutateShippingLabelState(() => ({ state, value: state }));
 }
 
 export async function updateAutoPrint(
@@ -124,8 +49,7 @@ export async function updateAutoPrint(
   baselineIds?: string[],
   baselineOrderNumbers?: string[],
 ): Promise<ShippingLabelState> {
-  return withLock(async () => {
-    const previous = await readState();
+  return mutateShippingLabelState((previous) => {
     const toggled = setAutoPrintEnabled(
       previous,
       enabled,
@@ -133,8 +57,7 @@ export async function updateAutoPrint(
       baselineIds,
       baselineOrderNumbers,
     );
-    await writeState(toggled);
-    return toggled;
+    return { state: toggled, value: toggled };
   });
 }
 
@@ -142,18 +65,16 @@ export async function queueManualPrint(
   packageId: string,
   options?: { confirmReprint?: boolean },
 ): Promise<ShippingLabelState> {
-  return withLock(async () => {
-    const next = enqueueManualPrint(await readState(), packageId, options);
-    await writeState(next);
-    return next;
+  return mutateShippingLabelState((previous) => {
+    const next = enqueueManualPrint(previous, packageId, options);
+    return { state: next, value: next };
   });
 }
 
 export async function queuePrintReadyBatch(limit?: number): Promise<ShippingLabelState> {
-  return withLock(async () => {
-    const next = enqueuePrintReadyBatch(await readState(), limit);
-    await writeState(next);
-    return next;
+  return mutateShippingLabelState((previous) => {
+    const next = enqueuePrintReadyBatch(previous, limit);
+    return { state: next, value: next };
   });
 }
 
@@ -163,23 +84,24 @@ export async function queueNextSequential(): Promise<{
   done: boolean;
   blockedReason: string | null;
 }> {
-  return withLock(async () => {
-    const result = enqueueNextSequential(await readState());
-    await writeState(result.state);
+  return mutateShippingLabelState((previous) => {
+    const result = enqueueNextSequential(previous);
     return {
       state: result.state,
-      packageId: result.package?.packageId ?? null,
-      done: result.done,
-      blockedReason: result.blockedReason,
+      value: {
+        state: result.state,
+        packageId: result.package?.packageId ?? null,
+        done: result.done,
+        blockedReason: result.blockedReason,
+      },
     };
   });
 }
 
 export async function resetSequentialProgress(): Promise<ShippingLabelState> {
-  return withLock(async () => {
-    const next = resetSequential(await readState());
-    await writeState(next);
-    return next;
+  return mutateShippingLabelState((previous) => {
+    const next = resetSequential(previous);
+    return { state: next, value: next };
   });
 }
 
@@ -187,10 +109,9 @@ export async function resumePrintQueue(): Promise<{
   state: ShippingLabelState;
   blockedReason: string | null;
 }> {
-  return withLock(async () => {
-    const result = resumePausedQueue(await readState());
-    await writeState(result.state);
-    return result;
+  return mutateShippingLabelState((previous) => {
+    const result = resumePausedQueue(previous);
+    return { state: result.state, value: result };
   });
 }
 
@@ -198,10 +119,9 @@ export async function resolveCheckPrint(
   packageId: string,
   resolution: "printed" | "retry",
 ): Promise<ShippingLabelState> {
-  return withLock(async () => {
-    const next = resolveUncertainPrint(await readState(), packageId, resolution);
-    await writeState(next);
-    return next;
+  return mutateShippingLabelState((previous) => {
+    const next = resolveUncertainPrint(previous, packageId, resolution);
+    return { state: next, value: next };
   });
 }
 
@@ -209,10 +129,9 @@ export async function claimPrintJob(
   tabId: string,
   nowMs = Date.now(),
 ): Promise<{ state: ShippingLabelState; job: PrintJob | null }> {
-  return withLock(async () => {
-    const result = claimNextJob(await readState(), tabId, nowMs, CLAIM_LEASE_MS);
-    await writeState(result.state);
-    return result;
+  return mutateShippingLabelState((previous) => {
+    const result = claimNextJob(previous, tabId, nowMs, CLAIM_LEASE_MS);
+    return { state: result.state, value: result };
   });
 }
 
@@ -222,15 +141,14 @@ export async function holdPrintJob(input: {
   reason: string;
   holdMs?: number;
 }): Promise<ShippingLabelState> {
-  return withLock(async () => {
-    const next = applyHold(await readState(), {
+  return mutateShippingLabelState((previous) => {
+    const next = applyHold(previous, {
       packageId: input.packageId,
       cargoTrackingNumber: input.cargoTrackingNumber,
       reason: input.reason,
       holdUntil: Date.now() + (input.holdMs ?? 20_000),
     });
-    await writeState(next);
-    return next;
+    return { state: next, value: next };
   });
 }
 
@@ -241,10 +159,9 @@ export async function recordPrintResult(input: {
   mode: "auto" | "manual";
   reason?: string;
 }): Promise<ShippingLabelState> {
-  return withLock(async () => {
-    const next = applyPrintResult(await readState(), input);
-    await writeState(next);
-    return next;
+  return mutateShippingLabelState((previous) => {
+    const next = applyPrintResult(previous, input);
+    return { state: next, value: next };
   });
 }
 
@@ -252,23 +169,15 @@ export async function setCargoReady(
   packageId: string,
   ready: boolean,
 ): Promise<ShippingLabelState> {
-  return withLock(async () => {
-    const next = setCargoReadyFlag(
-      await readState(),
-      packageId,
-      ready,
-      new Date().toISOString(),
-    );
-    await writeState(next);
-    return next;
+  return mutateShippingLabelState((previous) => {
+    const next = setCargoReadyFlag(previous, packageId, ready, new Date().toISOString());
+    return { state: next, value: next };
   });
 }
 
 export async function setDemoTick(tick: number): Promise<ShippingLabelState> {
-  return withLock(async () => {
-    const previous = await readState();
+  return mutateShippingLabelState((previous) => {
     const next = { ...previous, demoTick: tick };
-    await writeState(next);
-    return next;
+    return { state: next, value: next };
   });
 }

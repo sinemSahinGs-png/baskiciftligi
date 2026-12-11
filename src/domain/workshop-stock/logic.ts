@@ -1,5 +1,6 @@
 import { remainingLabel } from "@/domain/shipping-labels/istanbul-clock";
 import { variantIdentity } from "@/domain/shipping-labels/daily-variant-tally";
+import { expandPrepLinesForPacking } from "@/domain/shipping-labels/kit-contents";
 import type { PrepCard } from "@/domain/shipping-labels/prep";
 import { emptyCostConfig, hydrateCostConfig } from "@/domain/workshop-stock/costing";
 import type {
@@ -705,7 +706,7 @@ export function demandFromPackages(packages: PrepCard[]): OpenDemandLine[] {
   const rows: OpenDemandLine[] = [];
   for (const pkg of packages) {
     if (pkg.cargoReady) continue;
-    for (const line of pkg.items) {
+    for (const line of expandPrepLinesForPacking(pkg.items)) {
       rows.push({
         packageId: pkg.packageId,
         orderNumber: pkg.orderNumber,

@@ -27,8 +27,15 @@ export async function GET() {
   if (!viewer) {
     return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
   }
-  const result = await refreshShippingLabels();
-  return NextResponse.json(result);
+  try {
+    const result = await refreshShippingLabels();
+    return NextResponse.json(result);
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Siparişler alınamadı." },
+      { status: 502 },
+    );
+  }
 }
 
 export async function POST(request: Request) {

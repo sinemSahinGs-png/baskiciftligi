@@ -85,4 +85,48 @@ describe("allocateDailyCountsToPackages", () => {
     );
     expect(sorted.map((pkg) => pkg.packageId)).toEqual(["open", "count", "cargo"]);
   });
+
+  it("fills Yılbaşı 36'lı kit from piece counts, not ×1 kit barcode", () => {
+    const kit = line({
+      name: "Yılbaşı · Kahverengi",
+      barcode: "BC-YB-3LU-002",
+      color: "Kahverengi",
+      quantity: 1,
+    });
+    const pkg = card("kit", [kit], "2026-12-04T10:00:00.000Z");
+    const geyik = variantIdentity({
+      ...kit,
+      barcode: "YKA-01-GYK",
+      sku: "YKA-01-GYK",
+      name: "Geyik Anahtarlık",
+      shortName: "Geyik",
+    });
+    const noel = variantIdentity({
+      ...kit,
+      barcode: "YKA-01-NOEL",
+      sku: "YKA-01-NOEL",
+      name: "Noel Baba Anahtarlık",
+      shortName: "Noel Baba",
+    });
+    const kurabiye = variantIdentity({
+      ...kit,
+      barcode: "YKA-01-KRBY",
+      sku: "YKA-01-KRBY",
+      name: "Kurabiye Adam Anahtarlık",
+      shortName: "Kurabiye",
+    });
+
+    const partial = allocateDailyCountsToPackages([pkg], { [geyik]: 12 });
+    expect(partial.get("kit")?.status).toBe("partial");
+    expect(partial.get("kit")?.neededUnits).toBe(36);
+    expect(partial.get("kit")?.coveredUnits).toBe(12);
+
+    const ready = allocateDailyCountsToPackages([pkg], {
+      [geyik]: 12,
+      [noel]: 12,
+      [kurabiye]: 12,
+    });
+    expect(ready.get("kit")?.status).toBe("ready");
+    expect(ready.get("kit")?.coveredUnits).toBe(36);
+  });
 });
