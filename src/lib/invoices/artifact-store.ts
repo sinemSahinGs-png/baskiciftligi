@@ -36,7 +36,7 @@ function localRoot() {
 }
 
 function localIndexPath() {
-  return path.join(localRoot(), "_index.json");
+  return path.join(/* turbopackIgnore: true */ localRoot(), "_index.json");
 }
 
 function contentType(kind: ArtifactKind) {
@@ -172,9 +172,15 @@ export async function saveInvoiceArtifact(input: {
     return `supabase://${INVOICE_ARTIFACTS_BUCKET}/${key}`;
   }
 
-  const dir = path.join(localRoot(), safeId(input.orderNumber));
+  const dir = path.join(
+    /* turbopackIgnore: true */ localRoot(),
+    safeId(input.orderNumber),
+  );
   await ensureLocalDir(dir);
-  const file = path.join(dir, `${safeId(input.providerInvoiceId)}.${input.kind}`);
+  const file = path.join(
+    /* turbopackIgnore: true */ dir,
+    `${safeId(input.providerInvoiceId)}.${input.kind}`,
+  );
   await writeFile(/* turbopackIgnore: true */ file, Buffer.from(input.bytes));
   await upsertIndexEntry({
     orderNumber: input.orderNumber,
@@ -201,7 +207,7 @@ export async function readInvoiceArtifact(input: {
   }
 
   const file = path.join(
-    localRoot(),
+    /* turbopackIgnore: true */ localRoot(),
     safeId(input.orderNumber),
     `${safeId(input.providerInvoiceId)}.${input.kind}`,
   );
@@ -245,7 +251,7 @@ export async function listInvoiceArtifactsBetween(input: {
     const { stat } = await import("node:fs/promises");
     for (const order of orders) {
       if (order.startsWith("_")) continue;
-      const dir = path.join(localRoot(), order);
+      const dir = path.join(/* turbopackIgnore: true */ localRoot(), order);
       let files: string[] = [];
       try {
         files = await readdir(/* turbopackIgnore: true */ dir);
@@ -255,7 +261,7 @@ export async function listInvoiceArtifactsBetween(input: {
       for (const name of files) {
         const kind = name.endsWith(".pdf") ? "pdf" : name.endsWith(".xml") ? "xml" : null;
         if (!kind) continue;
-        const filePath = path.join(dir, name);
+        const filePath = path.join(/* turbopackIgnore: true */ dir, name);
         try {
           const info = await stat(/* turbopackIgnore: true */ filePath);
           if (info.mtimeMs < input.fromMs || info.mtimeMs > input.toMs) continue;

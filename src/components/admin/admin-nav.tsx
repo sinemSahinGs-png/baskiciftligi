@@ -56,6 +56,7 @@ const navigationGroups: { label: string; items: readonly NavItem[] }[] = [
           { href: "/admin/siparisler-etiket", label: "Barkod", icon: Printer },
           { href: "/admin/trendyol/stok", label: "Stok", icon: Warehouse },
           { href: "/admin/trendyol/yorumlar", label: "Yorumlar", icon: MessageSquareText },
+          { href: "/admin/trendyol/raporlar", label: "Raporlar", icon: ChartNoAxesCombined },
           { href: "/admin/trendyol/muhasebe", label: "Muhasebe", icon: Calculator },
         ],
       },

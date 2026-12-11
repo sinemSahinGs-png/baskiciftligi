@@ -4,7 +4,13 @@ import { z } from "zod";
 
 import { parseStrictEnvBoolean } from "@/lib/env-boolean";
 
-const emptyToUndefined = (value: unknown) => (value === "" ? undefined : value);
+const emptyToUndefined = (value: unknown) => {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed === "" ? undefined : trimmed;
+  }
+  return value === "" ? undefined : value;
+};
 const optionalSecret = z.preprocess(
   emptyToUndefined,
   z.string().min(1).optional(),

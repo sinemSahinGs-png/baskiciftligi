@@ -157,9 +157,14 @@ async function fetchTrendyolExpressPackagesUncached(): Promise<TrendyolExpressFe
       if (response.status !== 401 && response.status !== 403) break;
     }
     if (!response || !response.ok) {
+      const status = response?.status ?? 0;
+      const authHint =
+        status === 401 || status === 403
+          ? " Vercel Production’da TRENDYOL_SELLER_ID / API_KEY / API_SECRET’ı Trendyol satıcı paneli Entegrasyon bilgileriyle güncelleyip Redeploy edin."
+          : "";
       throw new TrendyolShipmentError(
-        `Trendyol sipariş API ${response?.status ?? 0}. Demo pakete geçilmedi.`,
-        response?.status ?? 0,
+        `Trendyol sipariş API ${status}.${authHint} Demo pakete geçilmedi.`,
+        status,
       );
     }
     try {
