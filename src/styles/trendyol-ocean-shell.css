@@ -8,6 +8,12 @@
   overflow: hidden;
 }
 
+/* Header + demo/fixture banners must keep height; work area takes the rest */
+.admin-shell:has(.ty-ocean-shell) > header,
+.admin-shell:has(.ty-ocean-shell) > div.border-b {
+  flex: 0 0 auto;
+}
+
 .admin-shell:has(.ty-ocean-shell) .admin-body-grid,
 .admin-shell:has(.ty-ocean-shell) .admin-body-grid > .min-w-0,
 .admin-shell:has(.ty-ocean-shell) #ana-icerik,

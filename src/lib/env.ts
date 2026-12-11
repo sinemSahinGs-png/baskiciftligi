@@ -87,7 +87,9 @@ export const supabasePublishableKey =
 
 /**
  * Development/test only. Never honored in production.
- * Keeps Playwright and local JSON suites isolated while credentials exist.
+ * Forces selected stores (catalog/manufacturing/barkod) onto local disk.
+ * Does NOT flip the whole admin into "Yerel Demo" — that only happens when
+ * Supabase credentials are absent (Playwright / bare local).
  */
 export const forceLocalPersistence =
   process.env.NODE_ENV !== "production" &&
@@ -97,11 +99,10 @@ export const supabaseCredentialsPresent = Boolean(
   publicEnv.NEXT_PUBLIC_SUPABASE_URL && supabasePublishableKey,
 );
 
-export const isSupabaseConfigured =
-  supabaseCredentialsPresent && !forceLocalPersistence;
+export const isSupabaseConfigured = supabaseCredentialsPresent;
 
 export const isDevelopmentDemoMode =
-  process.env.NODE_ENV === "development" && !isSupabaseConfigured;
+  process.env.NODE_ENV === "development" && !supabaseCredentialsPresent;
 
 export const catalogPersistenceConfigured = isSupabaseConfigured;
 
