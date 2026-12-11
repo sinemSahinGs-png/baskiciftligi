@@ -64,6 +64,7 @@ class B1DirectPrinter {
   private watchStarted = false;
   private watchBusy = false;
   private ensureBusy = false;
+  private usbBusy = false;
   private keepAliveWanted = false;
   private reconnectTimer = 0;
   private watchTimer = 0;
@@ -191,7 +192,20 @@ class B1DirectPrinter {
     this.link = null;
     this.client = null;
     this.notify();
-    this.scheduleReconnect(wasUsb ? 200 : 500);
+    // Library may clear its handle while the Web Serial port stays open.
+    if (wasUsb) {
+      void this.withUsbLock(async () => {
+        const serial = this.serialApi();
+        const ports = serial ? await serial.getPorts() : [];
+        for (const port of ports) {
+          if (this.isSerialPortOpen(port)) await this.closeSerialPort(port);
+        }
+      }).finally(() => {
+        this.scheduleReconnect(wasUsb ? 250 : 500);
+      });
+      return;
+    }
+    this.scheduleReconnect(500);
   };
 
   async ensureConnected(opts?: { attempts?: number; gapMs?: number }) {
@@ -234,6 +248,64 @@ class B1DirectPrinter {
 
   private serialApi() {
     return (navigator as SerialNav).serial;
+  }
+
+  private isAlreadyOpenError(error: unknown) {
+    const message = error instanceof Error ? error.message : String(error ?? "");
+    return /already open|InvalidStateError/i.test(message);
+  }
+
+  private friendlySerialError(error: unknown) {
+    if (this.isAlreadyOpenError(error)) {
+      return "USB portu zaten açık. Kabloyu çıkarıp takın veya sayfayı yenileyip Kablo’ya tekrar basın.";
+    }
+    return error instanceof Error ? error.message : "USB bağlanamadı.";
+  }
+
+  private isSerialPortOpen(port: unknown) {
+    if (!port || typeof port !== "object") return false;
+    const serialPort = port as { readable?: unknown; writable?: unknown };
+    return Boolean(serialPort.readable || serialPort.writable);
+  }
+
+  private async closeSerialPort(port: unknown) {
+    if (!port || typeof port !== "object") return;
+    const serialPort = port as { close?: () => Promise<void> };
+    if (typeof serialPort.close !== "function") return;
+    try {
+      await serialPort.close();
+    } catch {
+      /* already closed / locked */
+    }
+  }
+
+  private async withUsbLock<T>(fn: () => Promise<T>): Promise<T> {
+    const deadline = Date.now() + 12_000;
+    while (this.usbBusy && Date.now() < deadline) {
+      await new Promise((r) => window.setTimeout(r, 80));
+    }
+    this.usbBusy = true;
+    try {
+      return await fn();
+    } finally {
+      this.usbBusy = false;
+    }
+  }
+
+  private async dropStaleUsbClient() {
+    const prev = this.client;
+    if (!prev || this.link !== "usb") return;
+    prev.off("disconnect", this.onDisconnect);
+    try {
+      await prev.disconnect();
+    } catch {
+      /* stale handle */
+    }
+    if (this.client === prev) {
+      this.client = null;
+      this.link = null;
+      this.name = null;
+    }
   }
 
   private async armClient(client: NiimbotAbstractClient, link: B1LinkKind, deviceName: string) {
@@ -301,20 +373,43 @@ class B1DirectPrinter {
     if (this.client?.isConnected() && this.link === "usb") {
       return this.name ?? "B1 USB";
     }
-    const ports = await serial.getPorts();
-    if (!ports[0]) return null;
-    const client = new NiimbotSerialClient();
-    try {
-      const info = await client.connect({ authorizedPort: ports[0] as never });
-      return this.replaceClient(client, "usb", info.deviceName ?? "B1 USB");
-    } catch {
-      try {
-        await client.disconnect();
-      } catch {
-        /* failed connect */
+    return this.withUsbLock(async () => {
+      if (this.client?.isConnected() && this.link === "usb") {
+        return this.name ?? "B1 USB";
       }
-      return this.isConnected() ? this.name : null;
-    }
+      await this.dropStaleUsbClient();
+      const ports = await serial.getPorts();
+      const port = ports[0];
+      if (!port) return null;
+      if (this.isSerialPortOpen(port)) {
+        await this.closeSerialPort(port);
+        await new Promise((r) => window.setTimeout(r, 150));
+      }
+      const client = new NiimbotSerialClient();
+      const tryConnect = async () => {
+        const info = await client.connect({ authorizedPort: port as never });
+        return this.replaceClient(client, "usb", info.deviceName ?? "B1 USB");
+      };
+      try {
+        return await tryConnect();
+      } catch (error) {
+        if (this.isAlreadyOpenError(error)) {
+          await this.closeSerialPort(port);
+          await new Promise((r) => window.setTimeout(r, 200));
+          try {
+            return await tryConnect();
+          } catch {
+            /* fall through */
+          }
+        }
+        try {
+          await client.disconnect();
+        } catch {
+          /* failed connect */
+        }
+        return this.isConnected() ? this.name : null;
+      }
+    });
   }
 
   private bluetoothBlockedReason(): string | null {
@@ -356,9 +451,27 @@ class B1DirectPrinter {
     this.markKeepAlive();
     const silent = await this.connectUsbSilent();
     if (silent) return silent;
-    const client = new NiimbotSerialClient();
-    const info = await client.connect();
-    return this.replaceClient(client, "usb", info.deviceName ?? "B1 USB");
+
+    // Granted port stuck open — recover instead of opening the picker on a busy port.
+    const known = await serial.getPorts();
+    if (known[0]) {
+      await this.withUsbLock(async () => {
+        await this.closeSerialPort(known[0]);
+      });
+      const recovered = await this.connectUsbSilent();
+      if (recovered) return recovered;
+      throw new Error(
+        "USB portu meşgul. Kabloyu çıkarıp takın, sonra Kablo’ya tekrar basın.",
+      );
+    }
+
+    try {
+      const client = new NiimbotSerialClient();
+      const info = await client.connect();
+      return await this.replaceClient(client, "usb", info.deviceName ?? "B1 USB");
+    } catch (error) {
+      throw new Error(this.friendlySerialError(error));
+    }
   }
 
   async maintainLink() {
