@@ -187,6 +187,7 @@ class B1DirectPrinter {
 
   private onDisconnect = () => {
     const wasUsb = this.link === "usb" || this.readPreferUsb();
+    const wasPrinting = this.printing;
     this.name = null;
     // Keep preferUsb sticky; clear live link only.
     this.link = null;
@@ -195,17 +196,20 @@ class B1DirectPrinter {
     // Library may clear its handle while the Web Serial port stays open.
     if (wasUsb) {
       void this.withUsbLock(async () => {
+        // Never yank the port while a print job still owns the writers.
+        if (wasPrinting || this.printing) return;
         const serial = this.serialApi();
         const ports = serial ? await serial.getPorts() : [];
         for (const port of ports) {
           if (this.isSerialPortOpen(port)) await this.closeSerialPort(port);
         }
       }).finally(() => {
+        if (wasPrinting || this.printing) return;
         this.scheduleReconnect(wasUsb ? 250 : 500);
       });
       return;
     }
-    this.scheduleReconnect(500);
+    if (!wasPrinting) this.scheduleReconnect(500);
   };
 
   async ensureConnected(opts?: { attempts?: number; gapMs?: number }) {
@@ -587,7 +591,13 @@ class B1DirectPrinter {
     buyerAddress = "",
   ): Promise<B1PrintOutcome> {
     if (!this.isConnected()) {
-      await this.ensureConnected({ attempts: 8, gapMs: 350 });
+      // Prefer USB silent reclaim before telling the operator to reconnect.
+      if (this.readPreferUsb() || this.serialApi()) {
+        await this.connectUsbSilent();
+      }
+      if (!this.isConnected()) {
+        await this.ensureConnected({ attempts: 8, gapMs: 350 });
+      }
     }
     const client = this.client;
     const link = this.link;
@@ -596,7 +606,7 @@ class B1DirectPrinter {
         ok: false,
         confirmed: false,
         waitPrinter: true,
-        error: "B1 bağlı değil — kabloyu kontrol et; otomatik yeniden bağlanıyor.",
+        error: "B1 bağlı değil — Kablo’ya bir kez bas, sonra Yazdır’a tekrar bas.",
       };
     }
     if (this.printing) {

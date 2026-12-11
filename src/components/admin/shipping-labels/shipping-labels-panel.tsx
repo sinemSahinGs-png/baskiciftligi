@@ -761,7 +761,14 @@ export function ShippingLabelsPanel() {
     const tracking = raw.trim();
     if (!tracking) return;
     if (!b1Printer.isConnected()) {
-      setError("Önce B1’i bağla.");
+      try {
+        await b1Printer.connectUsbSilent();
+      } catch {
+        /* silent reclaim only */
+      }
+    }
+    if (!b1Printer.isConnected()) {
+      setError("Önce Kablo veya Bluetooth ile B1’i bağla.");
       return;
     }
     setManualBusy(true);
