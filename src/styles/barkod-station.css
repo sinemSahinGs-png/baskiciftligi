@@ -302,11 +302,31 @@
 }
 
 .station-blocker {
-  padding: 0.55rem 0.8rem;
+  padding: 0.7rem 0.9rem;
   border-radius: 12px;
-  background: rgb(232 163 23 / 0.16);
+  background: rgb(232 163 23 / 0.2);
   color: #ffe0a8;
   font-weight: 700;
+  border: 1px solid rgb(255 182 77 / 0.45);
+}
+
+.station-blocker.is-sticky {
+  position: sticky;
+  top: 0.35rem;
+  z-index: 12;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.35);
+}
+
+.station-blocker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+}
+
+.station-blocker-actions .station-pill-btn {
+  min-height: 2.85rem;
+  font-size: 0.92rem;
 }
 
 .station-metrics {

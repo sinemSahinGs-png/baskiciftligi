@@ -17,6 +17,7 @@ import {
 
 import {
   overlayClientPrintState,
+  rememberPrinted,
   setAutoPrintEnabled,
 } from "@/components/admin/shipping-labels/auto-print-store";
 import { syncB1RuntimeState } from "@/components/admin/shipping-labels/b1-print-runtime";
@@ -473,12 +474,25 @@ export function ShippingLabelsPanel() {
   useEffect(() => {
     if (!snapshot?.state.settings.autoPrintEnabled) return;
     if (snapshot.state.queuePaused) return;
-    if (op.phase === "needs_check") return;
+    // Soft client lock should not freeze the queue forever when no package is in needs_check.
+    const hasPackageCheck = snapshot.state.packages.some(
+      (pkg) => pkg.printStatus === "needs_check",
+    );
+    if (op.phase === "needs_check" && hasPackageCheck) return;
+    if (op.phase === "needs_check" && !hasPackageCheck) {
+      setOp((prev) =>
+        prev.phase === "needs_check"
+          ? { packageId: null, phase: "idle", detail: "Kontrol kiliti açıldı." }
+          : prev,
+      );
+      return;
+    }
     void drainQueue();
   }, [
     snapshot?.state.settings.autoPrintEnabled,
     snapshot?.state.queuePaused,
     snapshot?.state.jobs.length,
+    snapshot?.state.packages,
     printerConnected,
     drainQueue,
     op.phase,
@@ -527,8 +541,19 @@ export function ShippingLabelsPanel() {
     nextSequential ??
     selected;
 
+  async function clearClientCheckLock(detail = "Kontrol kapatıldı. Devam.") {
+    setError(null);
+    setOp({ packageId: null, phase: "idle", detail });
+  }
+
   async function resolveCheck(resolution: "printed" | "retry") {
-    if (!checkPackage) return;
+    // Client-only lock (print sonucundan kalan op) — paket yoksa da açılsın.
+    if (!checkPackage) {
+      await clearClientCheckLock(
+        resolution === "printed" ? "Kontrol kapatıldı · basıldı sayıldı." : "Kontrol kapatıldı.",
+      );
+      return;
+    }
     if (resolution === "retry") {
       const ok = window.confirm(
         `Paket ${checkPackage.packageId} için etiket çıkmadı. Yalnız bu iş yeniden kuyruğa alınsın mı?`,
@@ -542,9 +567,55 @@ export function ShippingLabelsPanel() {
         packageId: checkPackage.packageId,
         resolution,
       });
+      if (resolution === "printed") {
+        rememberPrinted(checkPackage.packageId, checkPackage.cargoTrackingNumber);
+      }
+      setOp({
+        packageId: checkPackage.packageId,
+        phase: resolution === "printed" ? "printed" : "queued",
+        detail:
+          resolution === "printed"
+            ? `Kontrol OK · ${checkPackage.cargoTrackingNumber || checkPackage.packageId}`
+            : `Yeniden kuyrukta · ${checkPackage.cargoTrackingNumber || checkPackage.packageId}`,
+      });
+      await postJob({ action: "resumeQueue" }).catch(() => undefined);
       if (resolution === "retry") await drainQueue();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Kontrol kaydedilemedi.");
+    }
+  }
+
+  async function resolveAllChecksAsPrinted() {
+    const stuck = packages.filter((pkg) => pkg.printStatus === "needs_check");
+    if (stuck.length === 0) {
+      await clearClientCheckLock();
+      return;
+    }
+    if (
+      !window.confirm(
+        `${stuck.length} kontrol bekleyen paket basıldı sayılacak. Devam?`,
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    try {
+      for (const pkg of stuck) {
+        await postJob({
+          action: "resolveCheck",
+          packageId: pkg.packageId,
+          resolution: "printed",
+        });
+        rememberPrinted(pkg.packageId, pkg.cargoTrackingNumber);
+      }
+      await postJob({ action: "resumeQueue" }).catch(() => undefined);
+      setOp({
+        packageId: null,
+        phase: "idle",
+        detail: `${stuck.length} kontrol temizlendi.`,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Kontroller temizlenemedi.");
     }
   }
 
@@ -1036,16 +1107,39 @@ export function ShippingLabelsPanel() {
       ) : null}
       {error ? <p className="admin-status admin-status-err">{error}</p> : null}
 
-      {checkPackage ? (
-        <div className="station-blocker">
-          <p>Kontrol gerekli · {checkPackage.cargoTrackingNumber}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" className="station-pill-btn is-ok" onClick={() => void resolveCheck("printed")}>
-              Çıktı
+      {checkPackage || op.phase === "needs_check" || checkCount > 0 ? (
+        <div className="station-blocker is-sticky" role="alertdialog" aria-label="Kontrol gerekli">
+          <p>
+            {checkPackage
+              ? `Kontrol gerekli · ${checkPackage.cargoTrackingNumber || checkPackage.packageId}`
+              : checkCount > 0
+                ? `${checkCount} paket kontrol bekliyor`
+                : "Kontrol kilidi açık — kuyruk bekliyor"}
+          </p>
+          <div className="station-blocker-actions">
+            <button
+              type="button"
+              className="station-pill-btn is-ok"
+              onClick={() => void resolveCheck("printed")}
+            >
+              Çıktı / Devam
             </button>
-            <button type="button" className="station-pill-btn" onClick={() => void resolveCheck("retry")}>
-              Çıkmadı
+            <button
+              type="button"
+              className="station-pill-btn"
+              onClick={() => void resolveCheck("retry")}
+            >
+              Çıkmadı · Tekrar bas
             </button>
+            {checkCount > 1 ? (
+              <button
+                type="button"
+                className="station-pill-btn is-cyan"
+                onClick={() => void resolveAllChecksAsPrinted()}
+              >
+                Hepsini basıldı say
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}

@@ -685,21 +685,24 @@ export function applyPrintResult(
         ? Array.from(new Set([...state.autoPrintedKeys, key]))
         : state.autoPrintedKeys;
 
-  const packages = state.packages.map((pkg) =>
-    pkg.packageId === input.packageId &&
-    pkg.cargoTrackingNumber === input.cargoTrackingNumber
-      ? {
-          ...pkg,
-          printStatus: (input.outcome === "printed" ? "printed" : "needs_check") as PrintStatus,
-          printVerifiedAt: input.outcome === "printed" ? new Date().toISOString() : null,
-          holdReason:
-            input.outcome === "needs_check"
-              ? (input.reason ?? "Yazdır tıklandı; yazıcı teyidi yok.")
-              : null,
-          holdUntil: null,
-        }
-      : pkg,
-  );
+  const packages = state.packages.map((pkg) => {
+    const samePackage = pkg.packageId === input.packageId;
+    const sameTracking =
+      !input.cargoTrackingNumber ||
+      !pkg.cargoTrackingNumber ||
+      pkg.cargoTrackingNumber === input.cargoTrackingNumber;
+    if (!samePackage || !sameTracking) return pkg;
+    return {
+      ...pkg,
+      printStatus: (input.outcome === "printed" ? "printed" : "needs_check") as PrintStatus,
+      printVerifiedAt: input.outcome === "printed" ? new Date().toISOString() : null,
+      holdReason:
+        input.outcome === "needs_check"
+          ? (input.reason ?? "Yazdır tıklandı; yazıcı teyidi yok.")
+          : null,
+      holdUntil: null,
+    };
+  });
 
   let sequentialNextId = state.sequentialNextId;
   let sequentialDone = state.sequentialDone;
