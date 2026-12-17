@@ -480,19 +480,25 @@
 }
 
 @media (max-width: 767.98px) {
+  /* Fit entire TV shell inside one mobile viewport (no vertical crop). */
   .hi-hero.octo-tv-hero,
-  .octo-tv-hero,
-  .octo-tv-stage {
-    min-height: 0;
-    height: auto;
+  .octo-tv-hero {
+    min-height: 100svh;
+    height: 100svh;
+    max-height: 100svh;
+    overflow: hidden;
   }
 
   .octo-tv-stage {
+    min-height: 100svh;
+    height: 100svh;
+    max-height: 100svh;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
     flex-direction: column;
-    padding: 0.35rem 0 1.1rem;
+    padding: 0.5rem 0.65rem 0.75rem;
     background-color: #c8a56e;
+    overflow: hidden;
   }
 
   .octo-tv-stage::before {
@@ -508,42 +514,48 @@
   }
 
   .octo-tv-hero .octo-tv-frame {
-    width: 94%;
-    max-width: 26.5rem;
+    /* Height-first fit so the full monitor stays on screen. */
+    width: auto;
+    height: min(92svh, calc(100svh - 1.25rem));
+    max-width: min(94vw, 26.5rem);
     min-width: 0;
-    height: auto;
     aspect-ratio: 1080 / 1920;
-    margin-top: 0;
-    margin-inline: auto;
+    margin: 0 auto;
   }
 
   .octo-tv-shell-picture {
     position: relative;
     inset: auto;
     width: 100%;
-    height: auto;
-    aspect-ratio: 1080 / 1920;
+    height: 100%;
+    aspect-ratio: auto;
   }
 
   .octo-tv-shell {
-    position: relative;
-    inset: auto;
+    position: absolute;
+    inset: 0;
     width: 100%;
-    height: auto;
+    height: 100%;
     object-fit: contain;
-    aspect-ratio: 1080 / 1920;
+    aspect-ratio: auto;
   }
 
   .octo-tv-content .hi-hero-display {
-    font-size: clamp(1.28rem, 6.4vw, 1.7rem);
-    letter-spacing: 0.035em;
+    font-size: clamp(1.05rem, 4.8vw, 1.45rem);
+    letter-spacing: 0.03em;
     line-height: 1.05;
   }
 
   .octo-tv-content .hi-hero-lede {
     display: block;
-    font-size: 0.84rem;
-    line-height: 1.35;
+    margin-top: 0.35rem;
+    font-size: clamp(0.72rem, 3.2vw, 0.84rem);
+    line-height: 1.3;
+  }
+
+  .octo-tv-content .hi-kicker {
+    font-size: 0.58rem;
+    letter-spacing: 0.16em;
   }
 
   .octo-tv-content .hi-hero-search {
@@ -551,25 +563,26 @@
   }
 
   .octo-tv-content {
-    padding: 7% 8% 10%;
+    padding: 5% 7% 8%;
     justify-content: flex-end;
   }
 
   .octo-tv-content .octo-hero-actions {
-    width: min(16.5rem, 96%);
-    gap: 0.48rem;
+    width: min(14.5rem, 94%);
+    gap: 0.38rem;
+    margin-top: 0.55rem;
   }
 
   .octo-tv-content .octo-cta,
   .octo-tv-content .octo-cta-ghost {
-    min-height: 2.75rem;
-    padding-inline: 0.95rem;
-    font-size: 0.72rem;
-    letter-spacing: 0.1em;
+    min-height: 2.35rem;
+    padding-inline: 0.8rem;
+    font-size: 0.64rem;
+    letter-spacing: 0.08em;
   }
 
   .octo-tv-scroll {
-    bottom: 0.55rem;
+    display: none;
   }
 }
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -74,89 +73,7 @@ export function StartPath() {
             </div>
           </article>
         </div>
-        <IdeaNoteForm />
       </div>
     </section>
-  );
-}
-
-function IdeaNoteForm() {
-  const t = useTranslations();
-  const [status, setStatus] = useState<"idle" | "sending" | "ok" | "error">("idle");
-  const [message, setMessage] = useState("");
-
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    setStatus("sending");
-    setMessage("");
-    try {
-      const response = await fetch("/api/hazir-modeller/consultation", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          source: "homepage",
-          customerName: String(data.get("name") ?? ""),
-          customerPhone: String(data.get("phone") ?? ""),
-          customerEmail: String(data.get("email") ?? ""),
-          customerNote: String(data.get("note") ?? ""),
-        }),
-      });
-      const payload = (await response.json()) as { error?: string; message?: string };
-      if (!response.ok) {
-        setStatus("error");
-        setMessage(payload.error ?? t("special.fail"));
-        return;
-      }
-      setStatus("ok");
-      setMessage(payload.message ?? t("special.ok"));
-      form.reset();
-    } catch {
-      setStatus("error");
-      setMessage(t("special.connection"));
-    }
-  }
-
-  return (
-    <form
-      id="bize-anlat"
-      className="octo-idea-form"
-      onSubmit={(event) => void onSubmit(event)}
-      aria-labelledby="octo-idea-heading"
-    >
-      <h3 id="octo-idea-heading">{t("home.startIdeaCopy")}</h3>
-      <label>
-        {t("special.name")}
-        <input name="name" required minLength={2} maxLength={120} autoComplete="name" />
-      </label>
-      <label>
-        {t("special.phone")}
-        <input name="phone" required minLength={7} maxLength={30} autoComplete="tel" />
-      </label>
-      <label>
-        {t("special.email")}
-        <input name="email" type="email" maxLength={160} autoComplete="email" />
-      </label>
-      <label>
-        {t("special.note")}
-        <textarea
-          name="note"
-          required
-          minLength={8}
-          maxLength={800}
-          rows={5}
-          placeholder={t("special.placeholder")}
-        />
-      </label>
-      <button type="submit" disabled={status === "sending"}>
-        {status === "sending" ? t("special.sending") : t("special.send")}
-      </button>
-      {message ? (
-        <p role="status" data-idea-status={status}>
-          {message}
-        </p>
-      ) : null}
-    </form>
   );
 }
