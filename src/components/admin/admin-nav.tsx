@@ -57,7 +57,7 @@ const navigationGroups: { label: string; items: readonly NavItem[] }[] = [
           { href: "/admin/trendyol/yorumlar", label: "Yorumlar", icon: MessageSquareText },
           { href: "/admin/trendyol/raporlar", label: "Raporlar", icon: ChartNoAxesCombined },
           { href: "/admin/trendyol/muhasebe", label: "Muhasebe", icon: Calculator },
-          { href: "/admin/trendyol/yazicilar", label: "Yazıcılar", icon: Cpu },
+          { href: "/admin/yazicilar", label: "Yazıcılar", icon: Cpu },
         ],
       },
       { href: "/admin/kategoriler", label: "Kategoriler", icon: Tags },

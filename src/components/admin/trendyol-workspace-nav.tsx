@@ -36,7 +36,7 @@ const primaryRows: readonly NavRow[] = [
   { href: "/admin/trendyol/yorumlar", label: "Yorumlar", icon: MessageSquareText, primary: true },
   { href: "/admin/trendyol/raporlar", label: "Raporlar", icon: ChartNoAxesCombined, primary: true },
   { href: "/admin/trendyol/muhasebe", label: "Muhasebe", icon: Calculator, primary: true },
-  { href: "/admin/trendyol/yazicilar", label: "Yazıcılar", icon: Cpu, primary: true },
+  { href: "/admin/yazicilar", label: "Yazıcılar", icon: Cpu, primary: true },
 ];
 
 const restRows: readonly NavRow[] = [

@@ -7,7 +7,7 @@ import { TrendyolOceanShell } from "@/components/admin/trendyol-ocean-shell";
 import {
   loadPrinterFarmAction,
   printerFarmPostAction,
-} from "@/app/admin/trendyol/yazicilar/actions";
+} from "@/app/admin/yazicilar/actions";
 import { formatRemaining, isConnectionWeak } from "@/domain/printer-farm/logic";
 import type { FarmPrinter, PrinterFarmSnapshot } from "@/domain/printer-farm/types";
 import { hardAdminError } from "@/lib/admin/hard-admin-error";

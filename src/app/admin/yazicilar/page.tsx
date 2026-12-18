@@ -1,7 +1,15 @@
-import { ManufacturingAdmin } from "@/components/admin/manufacturing-admin";
-import { requireAdmin } from "@/lib/auth/session";
+import type { Metadata } from "next";
 
-export default async function PrintersAdminPage() {
-  await requireAdmin();
-  return <ManufacturingAdmin title="Yazıcı profilleri" mode="printers" />;
+import { YazicilarOceanGlass } from "@/components/admin/printer-farm/yazicilar-ocean-glass";
+import { requireCatalogWriter } from "@/lib/auth/session";
+
+export const metadata: Metadata = {
+  title: "Trendyol · Yazıcılar",
+};
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminYazicilarPage() {
+  await requireCatalogWriter();
+  return <YazicilarOceanGlass />;
 }

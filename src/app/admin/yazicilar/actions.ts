@@ -13,7 +13,6 @@ import {
   setFarmPrinterModel,
   syncPrinterFarm,
 } from "@/lib/printer-farm/service";
-import { getOrCreatePreviewPng } from "@/lib/printer-farm/trendyol-library";
 
 async function requireFarmAdmin() {
   const viewer = await getAdminSessionViewer();
@@ -64,14 +63,4 @@ export async function printerFarmPostAction(
     });
   }
   throw new Error(`Bilinmeyen action: ${action}`);
-}
-
-export async function printerFarmPreviewAction(
-  fileName: string,
-  plate = 1,
-): Promise<{ base64: string } | null> {
-  await requireFarmAdmin();
-  const preview = await getOrCreatePreviewPng(fileName, plate);
-  if (!preview) return null;
-  return { base64: preview.buffer.toString("base64") };
 }
