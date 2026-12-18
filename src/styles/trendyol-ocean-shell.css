@@ -230,4 +230,11 @@
     height: auto !important;
     min-height: 36rem !important;
   }
+
+  /* Nav is display:none under 980px — keep work in the full-width column,
+     otherwise it falls into the leftover 13.2rem track and barkod/packing UI collapses. */
+  .ty-ocean-shell .ocean-glass-console,
+  .ty-ocean-shell .ocean-glass-console.has-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
