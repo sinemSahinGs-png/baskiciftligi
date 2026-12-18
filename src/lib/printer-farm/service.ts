@@ -25,7 +25,7 @@ import { loadPrinterFarm, updatePrinterFarm } from "@/lib/printer-farm/store";
 import {
   findTrendyolMatch,
   listTrendyolPrintFiles,
-  previewApiUrl,
+  previewDataUrl,
 } from "@/lib/printer-farm/trendyol-library";
 import { updateWorkshopStock } from "@/lib/workshop-stock/store";
 
@@ -174,7 +174,9 @@ export async function syncPrinterFarm(options?: {
             return { ...printer, job: { ...printer.job, imageUrl: "" } };
           }
           const match = await findTrendyolMatch(matchKey);
-          const imageUrl = match ? previewApiUrl(match.fileName, match.plate) : "";
+          const imageUrl = match
+            ? await previewDataUrl(match.fileName, match.plate)
+            : "";
           if (imageUrl === printer.job.imageUrl) return printer;
           return {
             ...printer,
@@ -376,7 +378,7 @@ export async function sendFileToFarmPrinter(input: {
     progressPct: 0,
     remainingSec: null,
     startedAt: new Date().toISOString(),
-    imageUrl: match ? previewApiUrl(match.fileName, match.plate) : "",
+    imageUrl: match ? await previewDataUrl(match.fileName, match.plate) : "",
     variantKey: null,
     barcode: null,
     sku: null,

@@ -186,5 +186,12 @@ export async function getOrCreatePreviewPng(
 
 export function previewApiUrl(fileName: string, plate = 1) {
   const p = Math.max(1, Math.floor(plate) || 1);
-  return `/api/admin/printer-farm/preview?file=${encodeURIComponent(fileName)}&plate=${p}`;
+  // Legacy path kept for older clients; prefer previewDataUrl below.
+  return `/api/admin/printer-farm?file=${encodeURIComponent(fileName)}&plate=${p}`;
+}
+
+export async function previewDataUrl(fileName: string, plate = 1): Promise<string> {
+  const preview = await getOrCreatePreviewPng(fileName, plate);
+  if (!preview) return "";
+  return `data:image/png;base64,${preview.buffer.toString("base64")}`;
 }
