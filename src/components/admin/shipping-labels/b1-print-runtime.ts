@@ -76,6 +76,8 @@ function emit(patch: Partial<B1RuntimeSnap>) {
 }
 
 function autoOn() {
+  // Match panel overlay: server auto when localStorage has no toggle yet.
+  if (current.state) return Boolean(current.state.settings.autoPrintEnabled);
   return loadAutoPrintStore().enabled;
 }
 
@@ -254,6 +256,16 @@ export async function drainB1Queue() {
       return;
     }
   }
+  if (!b1TestPrintUnlocked() && !autoOn()) {
+    emit({
+      op: {
+        packageId: current.op.packageId,
+        phase: "waiting",
+        detail: "Fiziksel test etiketi doğrulanana kadar kuyruk bekliyor.",
+      },
+    });
+    return;
+  }
   drainBusy = true;
   try {
     while (true) {
@@ -284,7 +296,8 @@ export async function drainB1Queue() {
         });
         break;
       }
-      if (job.mode !== "auto" && !b1TestPrintUnlocked()) {
+      // Same gate as ShippingLabelsPanel.drainQueue: test unlock OR auto-on.
+      if (job.mode !== "auto" && !b1TestPrintUnlocked() && !autoOn()) {
         await postJob({
           action: "result",
           packageId: job.packageId,
