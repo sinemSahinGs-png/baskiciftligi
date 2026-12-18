@@ -643,6 +643,54 @@ export function ShippingLabelsPanel() {
     );
   }
 
+  async function markPrintedArmAuto() {
+    const open = packages.filter(
+      (pkg) =>
+        (pkg.printStatus === "unprinted" ||
+          pkg.printStatus === "queued" ||
+          pkg.printStatus === "printing" ||
+          pkg.printStatus === "needs_check") &&
+        isValidCargoTrackingNumber(pkg.cargoTrackingNumber),
+    );
+    if (
+      !window.confirm(
+        open.length > 0
+          ? `${open.length} açık paket basıldı sayılacak; otomatik basım açılacak. Bundan sonrakiler B1 bağlıyken basılır. Devam?`
+          : "Açık paket yok. Otomatik basım yine de açılsın mı? (Yeni siparişler basılır.)",
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    try {
+      for (const pkg of open) {
+        rememberPrinted(pkg.packageId, pkg.cargoTrackingNumber);
+      }
+      const picking = packages
+        .filter((pkg) => pkg.trendyolStatus === "Picking")
+        .map((pkg) => pkg.orderNumber);
+      setAutoPrintEnabled(true, picking);
+      const data = (await postLabels({
+        action: "markPrintedArmAuto",
+      })) as Snapshot;
+      if (data?.state) {
+        const state = overlayClientPrintState(data.state);
+        setSnapshot({ ...data, state });
+        syncB1RuntimeState(state);
+      }
+      setOp({
+        packageId: null,
+        phase: "printed",
+        detail:
+          open.length > 0
+            ? `${open.length} paket basıldı sayıldı · otomatik açık`
+            : "Otomatik basım açık · yeni siparişler basılacak",
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Basıldı sayılamadı.");
+    }
+  }
+
   async function printUnprintedThenAuto() {
     if (!printerConnected) {
       setError("Yazıcı bağlı değil. Önce Bluetooth veya Kablo ile B1’i bağlayın.");
@@ -1007,6 +1055,14 @@ export function ShippingLabelsPanel() {
         <Barcode className="station-title-mark" aria-hidden />
         <h1>Barkod İstasyonu</h1>
         <div className="station-title-actions">
+          <button
+            type="button"
+            className="station-pill-btn is-ok"
+            onClick={() => void markPrintedArmAuto()}
+          >
+            <Check className="size-4" />
+            {mobileStation ? "Basıldı say" : "Basıldı say · otomatik aç"}
+          </button>
           <button
             type="button"
             className="station-pill-btn is-cyan"

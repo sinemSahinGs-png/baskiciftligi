@@ -8,6 +8,7 @@ import {
   enqueueManualPrint,
   enqueueNextSequential,
   enqueuePrintReadyBatch,
+  markOpenPrintedAndEnableAuto,
   mergeShipmentSnapshot,
   resetSequential,
   resolveUncertainPrint,
@@ -58,6 +59,13 @@ export async function updateAutoPrint(
       baselineOrderNumbers,
     );
     return { state: toggled, value: toggled };
+  });
+}
+
+export async function markOpenPrintedEnableAuto(): Promise<ShippingLabelState> {
+  return mutateShippingLabelState((previous) => {
+    const next = markOpenPrintedAndEnableAuto(previous, new Date().toISOString());
+    return { state: next, value: next };
   });
 }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import {
+  markOpenPrintedAndArmAuto,
   playDemoScenario,
   refreshShippingLabels,
   updateAutoPrint,
@@ -58,6 +59,9 @@ export async function POST(request: Request) {
     if (body.action === "autoPrint") {
       await updateAutoPrint(Boolean(body.autoPrintEnabled));
       return NextResponse.json(await refreshShippingLabels());
+    }
+    if (body.action === "markPrintedArmAuto") {
+      return NextResponse.json(await markOpenPrintedAndArmAuto());
     }
     if (body.action === "demoScenario") {
       const scenario = body.scenario;

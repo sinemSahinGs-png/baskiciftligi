@@ -225,26 +225,58 @@ export function YorumlarOceanGlass() {
           <div>
             <p className="yorumlar-kicker">
               <MessageSquareText aria-hidden className="yorumlar-kicker-icon" />
-              Trendyol · puan + yorum
+              Trendyol · sipariş &amp; satış değerlendirmesi
             </p>
-            <h1>Yorumlar / Değerlendirmeler</h1>
+            <h1>Yorumlar</h1>
             <p className="yorumlar-lead">
-              Güncel ürün puanları ve en yeni müşteri yorumları. Sorular ayrı sekmede.
+              OCTO Studio mağaza puanı ve müşteri değerlendirmeleri — Trendyol profiliyle aynı
+              kaynak. Sorular ayrı sekmede.
             </p>
           </div>
-          <button
-            type="button"
-            className="yorumlar-refresh"
-            disabled={loading}
-            onClick={() => {
-              if (mode === "stars") void loadStars();
-              else void loadQuestions(filter);
-            }}
-          >
-            <RefreshCw aria-hidden className={cn(loading && "is-spin")} />
-            Yenile
-          </button>
+          <div className="yorumlar-head-actions">
+            <a
+              className="yorumlar-refresh"
+              href="https://www.trendyol.com/magaza/profil/octo-studio-m-1302241"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Trendyol profil
+            </a>
+            <button
+              type="button"
+              className="yorumlar-refresh"
+              disabled={loading}
+              onClick={() => {
+                if (mode === "stars") void loadStars();
+                else void loadQuestions(filter);
+              }}
+            >
+              <RefreshCw aria-hidden className={cn(loading && "is-spin")} />
+              Yenile
+            </button>
+          </div>
         </header>
+
+        {mode === "stars" && stars ? (
+          <div className="yorumlar-store-banner" aria-label="Mağaza puanı">
+            <div>
+              <strong>
+                {stars.storeAverageRating != null
+                  ? stars.storeAverageRating.toFixed(1)
+                  : "—"}
+              </strong>
+              <span>Mağaza ortalaması</span>
+            </div>
+            <div>
+              <strong>{stars.storeRatingCount ?? stars.ratingSummaryCount ?? "—"}</strong>
+              <span>Değerlendirme</span>
+            </div>
+            <div>
+              <strong>{stars.reviewCount ?? newestReviews.length}</strong>
+              <span>Yorum</span>
+            </div>
+          </div>
+        ) : null}
 
         <div className="yorumlar-tabs" role="tablist" aria-label="Görünüm">
           <button
@@ -254,7 +286,7 @@ export function YorumlarOceanGlass() {
             className={cn("yorumlar-tab", mode === "stars" && "is-active")}
             onClick={() => setMode("stars")}
           >
-            Puan / yorum
+            Sipariş / satış
             {stars && (stars.reviewCount ?? newestReviews.length) > 0 ? (
               <span className="yorumlar-badge">
                 {stars.reviewCount ?? newestReviews.length}

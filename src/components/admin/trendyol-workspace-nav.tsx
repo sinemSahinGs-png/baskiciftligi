@@ -8,9 +8,9 @@ import {
   Calculator,
   ChartNoAxesCombined,
   CircleDot,
+  Cpu,
   GalleryVerticalEnd,
   MessageSquareText,
-  Package,
   Printer,
   ShoppingBag,
   Tags,
@@ -30,19 +30,18 @@ type NavRow = {
 };
 
 const primaryRows: readonly NavRow[] = [
-  { href: "/admin/trendyol", label: "Siparişler", icon: Package, exact: true, primary: true },
   { href: "/admin/trendyol/paketleme", label: "Paketleme", icon: Boxes, primary: true },
   { href: "/admin/siparisler-etiket", label: "Barkod", icon: Printer, primary: true },
   { href: "/admin/trendyol/stok", label: "Stok", icon: Warehouse, primary: true },
   { href: "/admin/trendyol/yorumlar", label: "Yorumlar", icon: MessageSquareText, primary: true },
   { href: "/admin/trendyol/raporlar", label: "Raporlar", icon: ChartNoAxesCombined, primary: true },
   { href: "/admin/trendyol/muhasebe", label: "Muhasebe", icon: Calculator, primary: true },
+  { href: "/admin/trendyol/yazicilar", label: "Yazıcılar", icon: Cpu, primary: true },
 ];
 
 const restRows: readonly NavRow[] = [
   { href: "/admin", label: "Dashboard", icon: ChartNoAxesCombined, exact: true },
   { href: "/admin/gorevler", label: "Görevler", icon: Trophy },
-  { href: "/admin/siparisler", label: "Mağaza sipariş", icon: Package, exact: true },
   { href: "/admin/urunler", label: "Ürünler", icon: ShoppingBag },
   { href: "/admin/kategoriler", label: "Kategoriler", icon: Tags },
   { href: "/admin/lil-disc", label: "LIL’ DISC", icon: CircleDot },

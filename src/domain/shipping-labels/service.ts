@@ -19,6 +19,7 @@ import {
   claimPrintJob as persistClaimPrintJob,
   holdPrintJob,
   loadShippingLabelState,
+  markOpenPrintedEnableAuto,
   persistShippingLabelState,
   queueManualPrint,
   queueNextSequential,
@@ -252,6 +253,12 @@ export async function updateAutoPrint(enabled: boolean) {
     baseline.map((pkg) => pkg.packageId),
     [...new Set(baseline.map((pkg) => pkg.orderNumber))],
   );
+}
+
+/** Mark open packages printed, enable auto for everything that arrives after. */
+export async function markOpenPrintedAndArmAuto() {
+  await markOpenPrintedEnableAuto();
+  return refreshShippingLabels();
 }
 
 export {

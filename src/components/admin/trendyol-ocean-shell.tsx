@@ -12,6 +12,7 @@ const BACKGROUNDS = {
   muhasebe: "/images/admin/packing-ocean-glass-background.png",
   siparisler: "/images/admin/trendyol-packaging-lobby-poster.jpg",
   barkod: "/images/admin/barcode-station-bg.jpg?v=station2",
+  yazicilar: "/images/admin/packing-ocean-glass-background.png",
 } as const;
 
 const NAV_TONE: Record<keyof typeof BACKGROUNDS, TrendyolNavTone> = {
@@ -20,6 +21,7 @@ const NAV_TONE: Record<keyof typeof BACKGROUNDS, TrendyolNavTone> = {
   siparisler: "orange",
   barkod: "cyan",
   muhasebe: "cyan",
+  yazicilar: "cyan",
 };
 
 export type TrendyolOceanTheme = keyof typeof BACKGROUNDS;
@@ -58,7 +60,8 @@ export function TrendyolOceanShell({
           {theme === "packing" ||
           theme === "stock" ||
           theme === "muhasebe" ||
-          theme === "siparisler" ? (
+          theme === "siparisler" ||
+          theme === "yazicilar" ? (
             <div className="ocean-glass-travel" aria-hidden>
               <span className="is-top" />
               <span className="is-bottom" />

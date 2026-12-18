@@ -280,6 +280,51 @@ export function mergeShipmentSnapshot(
   };
 }
 
+/**
+ * Mark every tracking-ready open package as printed (verified), clear their jobs,
+ * then turn auto-print on with current orders as baseline so only *new* ones print.
+ */
+export function markOpenPrintedAndEnableAuto(
+  state: ShippingLabelState,
+  nowIso: string,
+): ShippingLabelState {
+  const openStatuses = new Set([
+    "unprinted",
+    "queued",
+    "printing",
+    "needs_check",
+  ]);
+  const markedIds = new Set<string>();
+  const packages = state.packages.map((pkg) => {
+    if (!openStatuses.has(pkg.printStatus)) return pkg;
+    if (!isValidCargoTrackingNumber(pkg.cargoTrackingNumber)) return pkg;
+    markedIds.add(pkg.packageId);
+    return {
+      ...pkg,
+      printStatus: "printed" as const,
+      printVerifiedAt: nowIso,
+      autoEligible: false,
+      holdReason: null,
+      holdUntil: null,
+    };
+  });
+  const jobs = state.jobs.filter((job) => !markedIds.has(job.packageId));
+  const baselineIds = packages.map((pkg) => pkg.packageId);
+  const baselineOrderNumbers = uniqueStrings(packages.map((pkg) => pkg.orderNumber));
+  return setAutoPrintEnabled(
+    {
+      ...state,
+      packages,
+      jobs,
+      queuePaused: false,
+    },
+    true,
+    nowIso,
+    baselineIds,
+    baselineOrderNumbers,
+  );
+}
+
 export function setAutoPrintEnabled(
   state: ShippingLabelState,
   enabled: boolean,

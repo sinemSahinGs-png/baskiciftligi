@@ -33,6 +33,7 @@ import "@/styles/packing-ocean-glass.css";
 import "@/styles/stock-ocean-glass.css";
 import "@/styles/muhasebe-ocean-glass.css";
 import "@/styles/raporlar-ocean-glass.css";
+import "@/styles/yazicilar-ocean-glass.css";
 import "@/styles/trendyol-ocean-shell.css";
 
 const arcadeDisplay = Bricolage_Grotesque({
