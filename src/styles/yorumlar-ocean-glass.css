@@ -87,6 +87,39 @@
   text-decoration: none;
 }
 
+.yorumlar-store-frame-wrap {
+  position: relative;
+  min-height: min(52vh, 28rem);
+  border-radius: 1rem;
+  overflow: hidden;
+  border: 1px solid rgb(var(--og-accent-rgb) / 0.22);
+  background: rgb(var(--og-deep-rgb) / 0.55);
+}
+
+.yorumlar-store-frame {
+  width: 100%;
+  height: min(52vh, 28rem);
+  border: 0;
+  background: #fff;
+}
+
+.yorumlar-store-frame-open {
+  position: absolute;
+  right: 0.7rem;
+  bottom: 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.1rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--og-accent-rgb) / 0.35);
+  background: rgb(var(--og-deep-rgb) / 0.92);
+  color: inherit;
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+
 .yorumlar-store-banner {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

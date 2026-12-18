@@ -30,7 +30,7 @@ import {
 import { updateWorkshopStock } from "@/lib/workshop-stock/store";
 
 async function isBambuStudioRunning(): Promise<boolean> {
-  if (process.platform !== "win32") return false;
+  if (process.env.VERCEL || process.platform !== "win32") return false;
   try {
     const { execFile } = await import("node:child_process");
     const { promisify } = await import("node:util");
@@ -109,7 +109,7 @@ export async function syncPrinterFarm(options?: {
   // Heal missing Studio credentials before probing (and avoid long lock races).
   let state = await ensureBambuBound(await loadPrinterFarm());
 
-  if (poll) {
+  if (poll && !process.env.VERCEL) {
     const snapshotPrinters = state.printers;
     // Sequential batches — parallel MQTT exhausts Bambu's ~2–3 client slots
     // (especially while Studio is open) and marks every printer offline.

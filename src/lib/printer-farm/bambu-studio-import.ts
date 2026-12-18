@@ -94,7 +94,15 @@ function readCertSerial(host: string): Promise<string> {
 export async function discoverBambuFromStudio(options?: {
   subnetBase?: string;
 }): Promise<BambuDiscovered[]> {
-  const access = await readStudioAccessCodes();
+  // Cloud hosts (Vercel) have no LAN / Studio conf — skip noisy scans.
+  if (process.env.VERCEL || process.env.PRINTER_FARM_DISABLE_DISCOVERY === "1") {
+    return [];
+  }
+  if (process.platform !== "win32" && !options?.subnetBase) {
+    return [];
+  }
+  const access = await readStudioAccessCodes().catch(() => ({} as Record<string, string>));
+  if (!Object.keys(access).length) return [];
   const hosts = await scanMqttHosts(options?.subnetBase || "192.168.1");
   const found: BambuDiscovered[] = [];
   for (const host of hosts) {

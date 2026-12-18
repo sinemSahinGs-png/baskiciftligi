@@ -257,25 +257,45 @@ export function YorumlarOceanGlass() {
           </div>
         </header>
 
-        {mode === "stars" && stars ? (
-          <div className="yorumlar-store-banner" aria-label="Mağaza puanı">
-            <div>
-              <strong>
-                {stars.storeAverageRating != null
-                  ? stars.storeAverageRating.toFixed(1)
-                  : "—"}
-              </strong>
-              <span>Mağaza ortalaması</span>
+        {mode === "stars" ? (
+          <>
+            <div className="yorumlar-store-frame-wrap">
+              <iframe
+                title="OCTO Studio Trendyol mağaza değerlendirmeleri"
+                className="yorumlar-store-frame"
+                src="https://www.trendyol.com/magaza/profil/octo-studio-m-1302241"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+              <a
+                className="yorumlar-store-frame-open"
+                href="https://www.trendyol.com/magaza/profil/octo-studio-m-1302241"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Profil yeni sekmede
+              </a>
             </div>
-            <div>
-              <strong>{stars.storeRatingCount ?? stars.ratingSummaryCount ?? "—"}</strong>
-              <span>Değerlendirme</span>
-            </div>
-            <div>
-              <strong>{stars.reviewCount ?? newestReviews.length}</strong>
-              <span>Yorum</span>
-            </div>
-          </div>
+            {stars ? (
+              <div className="yorumlar-store-banner" aria-label="Mağaza puanı">
+                <div>
+                  <strong>
+                    {stars.storeAverageRating != null
+                      ? stars.storeAverageRating.toFixed(1)
+                      : "—"}
+                  </strong>
+                  <span>Mağaza ortalaması</span>
+                </div>
+                <div>
+                  <strong>{stars.storeRatingCount ?? stars.ratingSummaryCount ?? "—"}</strong>
+                  <span>Değerlendirme</span>
+                </div>
+                <div>
+                  <strong>{stars.reviewCount ?? newestReviews.length}</strong>
+                  <span>Yorum</span>
+                </div>
+              </div>
+            ) : null}
+          </>
         ) : null}
 
         <div className="yorumlar-tabs" role="tablist" aria-label="Görünüm">
