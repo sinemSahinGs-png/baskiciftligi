@@ -4,10 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Printer, RefreshCw, Send } from "lucide-react";
 
 import { TrendyolOceanShell } from "@/components/admin/trendyol-ocean-shell";
-import {
-  loadPrinterFarmAction,
-  printerFarmPostAction,
-} from "@/app/admin/yazicilar/actions";
 import { formatRemaining, isConnectionWeak } from "@/domain/printer-farm/logic";
 import type { FarmPrinter, PrinterFarmSnapshot } from "@/domain/printer-farm/types";
 import { hardAdminError } from "@/lib/admin/hard-admin-error";
@@ -189,7 +185,15 @@ export function YazicilarOceanGlass() {
     async (refresh: boolean) => {
       setLoading(true);
       try {
-        const data = await loadPrinterFarmAction(refresh);
+        const response = await fetch(
+          `/api/admin/printer-farm${refresh ? "?refresh=1" : ""}`,
+          { cache: "no-store" },
+        );
+        const data = (await response.json()) as PrinterFarmSnapshot & { error?: string };
+        if (!response.ok) {
+          setError(hardAdminError(data.error) || "Yazıcılar yüklenemedi");
+          return;
+        }
         apply(data);
       } catch (err) {
         setError(
@@ -213,7 +217,16 @@ export function YazicilarOceanGlass() {
   async function post(body: Record<string, unknown>) {
     setBusy(true);
     try {
-      const data = await printerFarmPostAction(body);
+      const response = await fetch("/api/admin/printer-farm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = (await response.json()) as PrinterFarmSnapshot & { error?: string };
+      if (!response.ok) {
+        setError(hardAdminError(data.error) || "İşlem başarısız");
+        return;
+      }
       apply(data);
     } catch (err) {
       setError(hardAdminError(err instanceof Error ? err.message : "İşlem başarısız"));
