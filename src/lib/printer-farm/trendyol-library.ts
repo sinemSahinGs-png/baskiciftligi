@@ -4,7 +4,20 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import JSZip from "jszip";
+type ZipLike = {
+  file: (path: string) => { async: (type: "nodebuffer") => Promise<Buffer> } | null;
+  files: Record<string, unknown>;
+};
+
+async function loadJsZip(): Promise<{ loadAsync: (data: Buffer) => Promise<ZipLike> }> {
+  const mod = (await import(/* webpackIgnore: true */ "jszip")) as {
+    default?: { loadAsync: (data: Buffer) => Promise<ZipLike> };
+    loadAsync?: (data: Buffer) => Promise<ZipLike>;
+  };
+  const JSZip = mod.default ?? mod;
+  if (!JSZip?.loadAsync) throw new Error("jszip yok — lokal farm için npm i jszip");
+  return JSZip as { loadAsync: (data: Buffer) => Promise<ZipLike> };
+}
 
 export const TRENDYOL_PRINT_DIR = path.join(
   process.env.USERPROFILE || "",
@@ -135,6 +148,7 @@ export async function findTrendyolMatch(jobTitle: string): Promise<TrendyolMatch
 
 async function extractPlatePng(filePath: string, plate: number): Promise<Buffer | null> {
   const buf = await readFile(filePath);
+  const JSZip = await loadJsZip();
   const zip = await JSZip.loadAsync(buf);
   const n = Math.max(1, Math.floor(plate) || 1);
   const candidates = [

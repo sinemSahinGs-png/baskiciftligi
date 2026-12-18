@@ -3,10 +3,29 @@ import "server-only";
 import { spawn } from "node:child_process";
 import path from "node:path";
 
-import mqtt from "mqtt";
-
 import type { FarmPrinter } from "@/domain/printer-farm/types";
 import { resolveTrendyolFile } from "@/lib/printer-farm/trendyol-library";
+
+async function loadMqtt() {
+  const mod = (await import(/* webpackIgnore: true */ "mqtt")) as {
+    default?: { connect: (...args: never[]) => MqttClientLike };
+    connect?: (...args: never[]) => MqttClientLike;
+  };
+  const mqtt = mod.default ?? mod;
+  if (!mqtt.connect) throw new Error("mqtt yok — lokal farm için npm i mqtt");
+  return mqtt as { connect: (...args: never[]) => MqttClientLike };
+}
+
+type MqttClientLike = {
+  on: (event: string, cb: (...args: never[]) => void) => void;
+  end: (force?: boolean) => void;
+  publish: (
+    topic: string,
+    payload: string,
+    opts: { qos: number },
+    cb: (err?: Error) => void,
+  ) => void;
+};
 
 function remoteSafeName(fileName: string) {
   const base = path.basename(fileName);
@@ -53,7 +72,8 @@ function runCurlUpload(args: {
   });
 }
 
-function mqttStartPrint(printer: FarmPrinter, remoteName: string): Promise<void> {
+async function mqttStartPrint(printer: FarmPrinter, remoteName: string): Promise<void> {
+  const mqtt = await loadMqtt();
   return new Promise((resolve, reject) => {
     let settled = false;
     const finish = (err?: Error) => {
@@ -69,17 +89,20 @@ function mqttStartPrint(printer: FarmPrinter, remoteName: string): Promise<void>
       else resolve();
     };
 
-    const client = mqtt.connect(`mqtts://${printer.host}:8883`, {
-      username: "bblp",
-      password: printer.token,
-      rejectUnauthorized: false,
-      connectTimeout: 5000,
-      reconnectPeriod: 0,
-    });
+    const client = mqtt.connect(
+      `mqtts://${printer.host}:8883`,
+      {
+        username: "bblp",
+        password: printer.token,
+        rejectUnauthorized: false,
+        connectTimeout: 5000,
+        reconnectPeriod: 0,
+      } as never,
+    );
     const timer = setTimeout(() => finish(new Error("MQTT print komutu zaman aşımı")), 8000);
 
-    client.on("error", (err) => finish(err));
-    client.on("connect", () => {
+    client.on("error", ((err: Error) => finish(err)) as (...args: never[]) => void);
+    client.on("connect", (() => {
       const payload = {
         print: {
           sequence_id: "0",
@@ -113,7 +136,7 @@ function mqttStartPrint(printer: FarmPrinter, remoteName: string): Promise<void>
           else setTimeout(() => finish(), 400);
         },
       );
-    });
+    }) as (...args: never[]) => void);
   });
 }
 
