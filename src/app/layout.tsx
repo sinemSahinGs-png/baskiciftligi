@@ -6,12 +6,14 @@ import {
   Noto_Sans_Arabic,
 } from "next/font/google";
 
+import { NewYearOverlay } from "@/components/festive/new-year-overlay";
 import { Providers } from "@/components/providers";
 import { JsonLd } from "@/components/seo/json-ld";
 import { siteConfig } from "@/config/site";
 import { localeMeta } from "@/i18n/config";
 import { getMessages, msg } from "@/i18n/get-messages";
 import { getRequestLocale } from "@/i18n/request-locale";
+import { isFestiveSeason } from "@/lib/festive-season";
 
 import "./globals.css";
 import "@/components/motion/premium-motion.css";
@@ -154,6 +156,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <Providers locale={locale} messages={messages}>
           {children}
+          {isFestiveSeason() ? <NewYearOverlay /> : null}
         </Providers>
       </body>
     </html>
